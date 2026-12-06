@@ -5,7 +5,7 @@ Tích hợp 1:1 thiết kế Prototype HTML + Tailwind + Services Layer SQLite R
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Tuple
 from urllib.parse import parse_qs
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -13,9 +13,16 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 import dash
-from dash import Dash, Input, Output, dcc, no_update
+from dash import Dash, Input, Output, State, dcc, no_update
 
 from src.dash_app.components.layout_shell import MODULE_KEYS, build_app_shell
+from src.utils.i18n import (
+    DEFAULT_LANG,
+    SUPPORTED_LANGS,
+    merge_query_params,
+    resolve_lang_precedence,
+    t,
+)
 from src.dash_app.callbacks.global_callbacks import register_global_callbacks
 from src.dash_app.callbacks.m1_callbacks import register_m1_callbacks
 from src.dash_app.callbacks.m2_callbacks import register_m2_callbacks
@@ -209,6 +216,80 @@ class StockSenseDash(Dash):
         )
 
 
+def resolve_url_sync(search: Optional[str], stored_lang: Optional[str] = None) -> Tuple[str, str]:
+    """
+    Giải quyết đồng bộ tab và ngôn ngữ từ URL + store theo thứ tự ưu tiên:
+    URL (?lang=) > localStorage (store-lang) > mặc định 'vi', đồng thời bảo toàn tab m1..m6.
+    """
+    tab_val = "m1"
+    if search:
+        qs = parse_qs(search.lstrip("?"))
+        candidate = (qs.get("tab") or [None])[0]
+        if candidate in MODULE_KEYS:
+            tab_val = candidate
+    lang_val = resolve_lang_precedence(search, stored_lang)
+    return tab_val, lang_val
+
+
+def _extract_qp_value(query_params: Any, key: str) -> Optional[str]:
+    if query_params is None:
+        return None
+    raw = None
+    try:
+        raw = query_params.get(key)
+    except Exception:
+        try:
+            raw = query_params[key]
+        except Exception:
+            raw = None
+    if isinstance(raw, (list, tuple)):
+        raw = raw[0] if raw else None
+    return str(raw).strip() if raw is not None else None
+
+
+def resolve_streamlit_shell_state(query_params: Any, session_state: Any) -> Tuple[str, str]:
+    """
+    Đồng bộ st.query_params + st.session_state['lang'] cho từng phiên Streamlit
+    (không đụng vào Dash singleton) và dựng iframe src bảo toàn cả tab lẫn lang.
+    Ưu tiên: st.query_params['lang'] > st.session_state['lang'] > mặc định 'vi'.
+    """
+    qp_lang_raw = _extract_qp_value(query_params, "lang")
+    has_explicit_qp_lang = bool(qp_lang_raw and qp_lang_raw.lower() in SUPPORTED_LANGS)
+
+    sess_lang_raw = None
+    if session_state is not None:
+        try:
+            sess_lang_raw = session_state.get("lang")
+        except Exception:
+            sess_lang_raw = None
+
+    if has_explicit_qp_lang:
+        resolved_lang = qp_lang_raw.lower()  # type: ignore[union-attr]
+    elif isinstance(sess_lang_raw, str) and sess_lang_raw.strip().lower() in SUPPORTED_LANGS:
+        resolved_lang = sess_lang_raw.strip().lower()
+    else:
+        resolved_lang = DEFAULT_LANG
+
+    if session_state is not None:
+        try:
+            session_state["lang"] = resolved_lang
+        except Exception:
+            pass
+
+    qp_tab = _extract_qp_value(query_params, "tab")
+    valid_tab = qp_tab if qp_tab in MODULE_KEYS else None
+
+    if valid_tab is None and resolved_lang == DEFAULT_LANG and not has_explicit_qp_lang:
+        return resolved_lang, "./dash-app"
+
+    qs = merge_query_params(
+        "",
+        tab=valid_tab,
+        lang=resolved_lang if (resolved_lang != DEFAULT_LANG or has_explicit_qp_lang) else None,
+    )
+    return resolved_lang, f"./dash-app{qs}"
+
+
 def create_dash_app(db_path: str = DB_PATH) -> Dash:
     """Khởi tạo và lắp ghép hoàn chỉnh Plotly Dash Application 6 Modules."""
     services = init_services(db_path)
@@ -256,16 +337,12 @@ def create_dash_app(db_path: str = DB_PATH) -> Dash:
 
     @dash_app.callback(
         Output("store-active-tab", "data"),
+        Output("store-lang", "data"),
         Input("url", "search"),
+        State("store-lang", "data"),
     )
-    def sync_tab_from_query_string(search):
-        if not search:
-            return "m1"
-        qs = parse_qs(search.lstrip("?"))
-        tab_val = (qs.get("tab") or [None])[0]
-        if tab_val in MODULE_KEYS:
-            return tab_val
-        return "m1"
+    def sync_url_to_stores(search, stored_lang):
+        return resolve_url_sync(search, stored_lang)
 
     return dash_app
 
@@ -355,29 +432,31 @@ def render_streamlit_cloud_shell() -> None:
     import streamlit as st
 
     mount_dash_on_tornado_app()
+    lang, iframe_src = resolve_streamlit_shell_state(st.query_params, st.session_state)
+
     st.set_page_config(
-        page_title="Stock Sense · Điện Máy Anh Tâm (Master 6-Module Dashboard)",
+        page_title=t("meta.page_title", lang),
         page_icon="📦",
         layout="wide",
         initial_sidebar_state="collapsed",
     )
     st.markdown(
-        """
+        f"""
         <style>
             #MainMenu, header, footer,
             [data-testid="stHeader"],
             [data-testid="stToolbar"],
             [data-testid="stDecoration"],
-            [data-testid="stStatusWidget"] {
+            [data-testid="stStatusWidget"] {{
                 display: none !important;
-            }
-            .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], .block-container {
+            }}
+            .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], .block-container {{
                 padding: 0 !important;
                 margin: 0 !important;
                 max-width: 100vw !important;
                 overflow: hidden !important;
-            }
-            #stock-sense-dash-frame {
+            }}
+            #stock-sense-dash-frame {{
                 position: fixed;
                 inset: 0;
                 width: 100vw;
@@ -387,9 +466,9 @@ def render_streamlit_cloud_shell() -> None:
                 padding: 0;
                 z-index: 999999;
                 background: #F8FAFC;
-            }
+            }}
         </style>
-        <iframe id="stock-sense-dash-frame" src="./dash-app" allow="clipboard-read; clipboard-write"></iframe>
+        <iframe id="stock-sense-dash-frame" src="{iframe_src}" allow="clipboard-read; clipboard-write"></iframe>
         """,
         unsafe_allow_html=True,
     )

@@ -103,10 +103,26 @@ html, body {
 }
 
 .kpi-card {
+  min-width: 0;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .kpi-card:hover {
   transform: translateY(-2px);
+}
+.kpi-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+.kpi-value-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
 }
 
 /* Collapsible Sidebar (216px -> 68px) */
@@ -141,4 +157,20 @@ html, body {
 }
 #appSidebar.sidebar-collapsed .sidebar-sync-info {
   display: none !important;
+}
+#appSidebar.sidebar-collapsed .lang-toggle-wrap {
+  justify-content: center !important;
+  padding: 0.25rem !important;
+}
+#appSidebar.sidebar-collapsed .lang-pill-group {
+  flex-direction: column !important;
+  width: 100%;
+  align-items: center !important;
+  gap: 2px;
+}
+#appSidebar.sidebar-collapsed .lang-pill-btn {
+  width: 100%;
+  padding-left: 0.25rem !important;
+  padding-right: 0.25rem !important;
+  text-align: center;
 }

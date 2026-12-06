@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Sense — Module 4: Gợi ý nhập hàng & Cân đối ngân sách</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .kpi-card {
+      transition: all 0.16s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.06);
+    }
+    .gap-pattern {
+      background: repeating-linear-gradient(
+        -45deg,
+        #FFE4E6,
+        #FFE4E6 5px,
+        #FECDD3 5px,
+        #FECDD3 10px
+      );
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- CONTAINER DESKTOP 1440PX CHUẨN, CHỐNG RỚT DÒNG -->
+  <div class="max-w-[1440px] mx-auto px-6 pt-5 pb-10">
+
+    <!-- 1. HEADER 1 DÒNG DUY NHẤT -->
+    <header class="flex items-center justify-between gap-4 mb-5 whitespace-nowrap">
+      <!-- Cụm trái: Tiêu đề + Chu kỳ 14/30 ngày + Trần ngân sách -->
+      <div class="flex items-center gap-3">
+        <span class="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse"></span>
+        <h1 class="text-xl font-bold tracking-tight text-slate-900">Gợi ý nhập hàng &amp; Cân đối ngân sách</h1>
+        <span id="headerOrderBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-600 text-white tracking-wide">
+          4 ĐƠN NHẬP ĐỀ XUẤT
+        </span>
+
+        <!-- Bộ chuyển chu kỳ dự báo 14 / 30 ngày -->
+        <div class="inline-flex items-center bg-slate-200/75 p-0.5 rounded-lg border border-slate-300/60 text-xs">
+          <button id="cycle14Btn" onclick="setForecastCycle(14)" class="px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer">
+            14 ngày tới
+          </button>
+          <button id="cycle30Btn" onclick="setForecastCycle(30)" class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            30 ngày tới
+          </button>
+        </div>
+
+        <!-- Khung chỉnh nhanh Trần ngân sách -->
+        <div class="relative inline-flex items-center">
+          <button onclick="toggleBudgetDropdown()" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:border-slate-300 shadow-sm transition cursor-pointer">
+            <span>Trần ngân sách:</span>
+            <strong id="headerBudgetText" class="font-bold text-slate-900 tabular-nums">250,0 tr</strong>
+            <span class="text-blue-600 font-semibold">✎</span>
+          </button>
+          <!-- Dropdown chọn nhanh mức trần để test vượt/đạt ngân sách -->
+          <div id="budgetDropdown" class="hidden absolute left-0 top-full mt-1.5 w-60 bg-white rounded-xl shadow-xl border border-slate-200 p-2.5 z-30">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 px-1">Chọn nhanh hạn mức giải ngân</div>
+            <div class="grid grid-cols-2 gap-1.5 text-xs mb-2">
+              <button onclick="setBudgetCap(150)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 text-left cursor-pointer">150,0 tr <span class="text-[10px] text-rose-600">(Hẹp)</span></button>
+              <button onclick="setBudgetCap(200)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 text-left cursor-pointer">200,0 tr <span class="text-[10px] text-amber-600">(Vừa)</span></button>
+              <button onclick="setBudgetCap(250)" class="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/60 font-bold text-blue-700 text-left cursor-pointer">250,0 tr (Chuẩn)</button>
+              <button onclick="setBudgetCap(350)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 text-left cursor-pointer">350,0 tr <span class="text-[10px] text-emerald-600">(Rộng)</span></button>
+            </div>
+            <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
+              <input id="customBudgetInput" type="number" value="250" min="50" max="1000" step="10" class="w-full px-2 py-1 text-xs rounded border border-slate-200 font-semibold tabular-nums" placeholder="Nhập số triệu..." />
+              <button onclick="applyCustomBudget()" class="px-2.5 py-1 rounded bg-slate-900 text-white text-xs font-semibold cursor-pointer">Lưu</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cụm phải: RBAC Role Switcher + Tự động cân đối ngân sách -->
+      <div class="flex items-center gap-2.5">
+        <div class="inline-flex items-center bg-slate-200/75 p-0.5 rounded-lg border border-slate-300/60 text-xs">
+          <button id="roleOwnerBtn" onclick="setGlobalRole('OWNER')" class="px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer">
+            Chủ cửa hàng (Xem vốn)
+          </button>
+          <button id="roleSalesBtn" onclick="setGlobalRole('SALES')" class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            Bán hàng (Ẩn vốn)
+          </button>
+        </div>
+
+        <button onclick="resetDefaultQuantities()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 shadow-sm transition cursor-pointer">
+          ↺ Khôi phục đề xuất chuẩn
+        </button>
+
+        <button onclick="autoBalanceBudget()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 shadow-sm transition cursor-pointer">
+          <span>⚖️</span> Tự động cân đối trong trần ngân sách
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. 4 THẺ KPI TỐI GIẢN THEO QUY TẮC 3 DÒNG (KHÔNG LẶP THANH NGÂN SÁCH, KHÔNG DÙNG R²=0.94) -->
+    <section class="grid grid-cols-4 gap-4 mb-5">
+      <!-- Thẻ 1: Mặt hàng cần nhập bù -->
+      <div onclick="toggleShowAdequate()" class="kpi-card cursor-pointer bg-white rounded-xl p-4 border border-slate-200/90 shadow-sm select-none">
+        <div class="flex items-center justify-between gap-2 mb-2 whitespace-nowrap">
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+            MẶT HÀNG CẦN NHẬP BÙ
+          </span>
+          <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/60">
+            Nguy cơ thiếu hàng
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2.5 whitespace-nowrap">
+          <span id="kpiSkuCount" class="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">4 mã trọng yếu</span>
+          <span class="text-xs font-medium text-slate-400">trên 4 hãng</span>
+        </div>
+        <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-100 whitespace-nowrap">
+          <span id="kpiCycleNote" class="text-slate-500">Thiếu hàng trong 14 ngày tới nếu chưa đặt</span>
+          <span id="kpiToggleAquaText" class="font-semibold text-blue-600 hover:underline">+1 mã đủ tồn</span>
+        </div>
+      </div>
+
+      <!-- Thẻ 2: Tổng lượng nhập đề xuất -->
+      <div class="kpi-card bg-white rounded-xl p-4 border border-slate-200/90 shadow-sm select-none">
+        <div class="flex items-center justify-between gap-2 mb-2 whitespace-nowrap">
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+            TỔNG LƯỢNG NHẬP ĐỀ XUẤT
+          </span>
+          <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/60">
+            Đã làm tròn chẵn kiện
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2.5 whitespace-nowrap">
+          <span id="kpiTotalUnits" class="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">25 thiết bị</span>
+          <span class="text-xs font-medium text-slate-400">4 đơn đặt nhập</span>
+        </div>
+        <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-100 whitespace-nowrap">
+          <span class="text-slate-500">Tự động quy chuẩn theo bộ đôi &amp; lô hãng</span>
+          <span class="font-semibold text-slate-700">Chẵn lô 100%</span>
+        </div>
+      </div>
+
+      <!-- Thẻ 3: Dự toán vốn nhập hàng (Tích hợp thanh ngân sách duy nhất tại đây) -->
+      <div class="kpi-card bg-white rounded-xl p-4 border border-slate-200/90 shadow-sm select-none">
+        <div class="flex items-center justify-between gap-2 mb-2 whitespace-nowrap">
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <span id="kpiBudgetDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            DỰ TOÁN VỐN NHẬP HÀNG
+          </span>
+          <span id="kpiBudgetBadge" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 tabular-nums">
+            82,3% ngân sách
+          </span>
+        </div>
+        <div class="flex items-baseline justify-between gap-2 mb-1.5 whitespace-nowrap">
+          <span id="kpiTotalCost" class="text-2xl font-bold tracking-tight text-blue-600 tabular-nums">205,8 triệu đ</span>
+          <span id="kpiCapLabel" class="text-xs font-medium text-slate-400 tabular-nums">/ Trần 250,0 tr</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mb-1.5">
+          <div id="kpiBudgetBar" class="h-full bg-emerald-500 rounded-full transition-all duration-200" style="width: 82.3%"></div>
+        </div>
+        <div class="flex items-center justify-between text-xs whitespace-nowrap">
+          <span id="kpiBudgetRemain" class="text-emerald-700 font-medium tabular-nums">Còn dư: +44,2 triệu đ</span>
+          <button onclick="toggleBudgetDropdown()" class="font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Đổi trần →</button>
+        </div>
+      </div>
+
+      <!-- Thẻ 4: Ưu đãi & Tiết kiệm từ Hãng (Thay cho R²=0.94 khó hiểu) -->
+      <div class="kpi-card bg-white rounded-xl p-4 border border-slate-200/90 shadow-sm select-none">
+        <div class="flex items-center justify-between gap-2 mb-2 whitespace-nowrap">
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            ƯU ĐÃI &amp; TIẾT KIỆM TỪ HÃNG
+          </span>
+          <span id="kpiFreeshipBadge" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+            4/4 đơn đạt Freeship
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2.5 whitespace-nowrap">
+          <span id="kpiSavingsVal" class="text-2xl font-bold tracking-tight text-emerald-600 tabular-nums">+3,09 triệu đ</span>
+          <span class="text-xs font-medium text-slate-400">Chiết khấu trả sớm 1,5%</span>
+        </div>
+        <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-100 whitespace-nowrap">
+          <span class="text-slate-500">Độ chính xác dự báo mùa vụ: <strong class="text-slate-700">94,2%</strong></span>
+          <span class="font-semibold text-emerald-700">Miễn phí giao</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. THANH LỌC 1 DÒNG DUY NHẤT -->
+    <section class="bg-white rounded-xl border border-slate-200/90 px-4 py-2.5 mb-4 flex items-center justify-between gap-3 whitespace-nowrap shadow-sm">
+      <!-- Bên trái: Pill lọc theo Hãng + Nút bật/tắt mã đủ tồn -->
+      <div class="flex items-center gap-1.5 no-scrollbar overflow-x-auto">
+        <span class="text-xs font-semibold text-slate-400 mr-1">Nhà phân phối:</span>
+        <button id="brand-ALL" onclick="setBrandFilter('ALL')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition flex items-center gap-1.5 cursor-pointer">
+          Tất cả <span class="px-1.5 py-0.2 rounded bg-white/20 text-[11px]">4</span>
+        </button>
+        <button id="brand-Daikin VN" onclick="setBrandFilter('Daikin VN')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition flex items-center gap-1.5 cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-slate-900"></span> Daikin VN <span class="text-slate-400 text-[11px]">(1)</span>
+        </button>
+        <button id="brand-Sony VN" onclick="setBrandFilter('Sony VN')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition flex items-center gap-1.5 cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-emerald-600"></span> Sony VN <span class="text-slate-400 text-[11px]">(1)</span>
+        </button>
+        <button id="brand-Casper VN" onclick="setBrandFilter('Casper VN')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition flex items-center gap-1.5 cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span> Casper VN <span class="text-slate-400 text-[11px]">(1)</span>
+        </button>
+        <button id="brand-Toshiba VN" onclick="setBrandFilter('Toshiba VN')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition flex items-center gap-1.5 cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-blue-600"></span> Toshiba VN <span class="text-slate-400 text-[11px]">(1)</span>
+        </button>
+
+        <span class="h-4 w-px bg-slate-200 mx-1"></span>
+
+        <button id="toggleAdequateBtn" onclick="toggleShowAdequate()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-dashed border-slate-300 transition flex items-center gap-1.5 cursor-pointer">
+          <input id="adequateCheckbox" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-0 pointer-events-none" />
+          Hiện cả mã đã đủ tồn (1 · Tủ lạnh Aqua)
+        </button>
+      </div>
+
+      <!-- Bên phải: Tìm kiếm + Chú thích quy tắc tiếng Việt -->
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="hidden xl:flex items-center gap-1.5 text-[11px] text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+          <span class="font-semibold text-slate-700">Quy tắc bù tồn:</span>
+          <span>Cần nhập = Nhu cầu an toàn − (Tồn khả dụng + Đang về)</span>
+        </div>
+
+        <div class="relative">
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input id="searchInput" oninput="renderAll()" type="text" placeholder="Tìm tên máy, mã SKU..." class="pl-8 pr-3 py-1.5 w-48 rounded-lg text-xs bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. KHU VỰC TRUNG TÂM CHIA 2 CỘT TƯƠNG TÁC (TỶ LỆ 8 : 4) -->
+    <section class="grid grid-cols-12 gap-5 items-start">
+
+      <!-- CỘT TRÁI (8 PHẦN): BẢNG ĐIỀU PHỐI SỐ LƯỢNG NHẬP HÀNG TƯƠNG TÁC -->
+      <div class="col-span-8 bg-white border border-slate-200/90 rounded-xl shadow-sm overflow-hidden">
+        <!-- Header Bảng cột trái -->
+        <div class="px-4 py-3 border-b border-slate-200/80 flex items-center justify-between whitespace-nowrap bg-slate-50/50">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-slate-900">Bảng điều phối lượng nhập theo mặt hàng</h2>
+            <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+              Bấm [-] / [+] để chỉnh trực tiếp số lượng
+            </span>
+          </div>
+          <!-- Chú giải 3 màu thanh nhu cầu -->
+          <div class="flex items-center gap-3 text-[11px] text-slate-500">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-sm bg-emerald-500"></span> Khả dụng</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-sm bg-blue-600"></span> Đang về</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-sm gap-pattern border border-rose-300"></span> Khoảng thiếu cần nhập</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full table-fixed border-collapse text-left">
+            <thead>
+              <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+                <th class="w-[29%] pl-4 pr-2 py-2.5">SẢN PHẨM &amp; NHÀ PHÂN PHỐI</th>
+                <th class="w-[18%] px-2.5 py-2.5">KHẢ DỤNG &amp; ĐANG VỀ</th>
+                <th class="w-[22%] px-2.5 py-2.5">NHU CẦU &amp; KHOẢNG THIẾU</th>
+                <th class="w-[17%] px-2.5 py-2.5 text-center">LƯỢNG NHẬP ĐỀ XUẤT</th>
+                <th class="w-[14%] pl-2.5 pr-4 py-2.5 text-right">ĐƠN GIÁ &amp; THÀNH TIỀN</th>
+              </tr>
+            </thead>
+            <tbody id="replenishTableBody" class="divide-y divide-slate-100 text-xs">
+              <!-- Render bằng JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Footer bảng bên trái -->
+        <div class="bg-slate-50/80 border-t border-slate-200/80 px-4 py-2.5 flex items-center justify-between text-xs text-slate-500 whitespace-nowrap">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Tất cả mặt hàng điều hòa đã được làm tròn theo <strong>bộ đôi (Dàn nóng + Dàn lạnh)</strong> và quy cách kiện hãng.</span>
+          </div>
+          <button onclick="resetDefaultQuantities()" class="font-semibold text-blue-600 hover:underline cursor-pointer">
+            Đặt lại số lượng tối ưu ban đầu
+          </button>
+        </div>
+      </div>
+
+      <!-- CỘT PHẢI (4 PHẦN): THẺ GOM ĐƠN ĐẶT NHẬP THEO HÃNG (SUPPLIER ORDER GROUPING) -->
+      <div class="col-span-4 bg-white border border-slate-200/90 rounded-xl shadow-sm overflow-hidden flex flex-col">
+        <!-- Header Cột phải -->
+        <div class="px-4 py-3 border-b border-slate-200/80 flex items-center justify-between whitespace-nowrap bg-slate-50/50">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Gom đơn nhập theo Hãng</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Tự động tách 4 phiếu nhập &amp; kiểm tra điều kiện Freeship (&gt;10 tr)</p>
+          </div>
+          <span id="rightSummaryBadge" class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Vùng an toàn
+          </span>
+        </div>
+
+        <!-- Thanh tổng quan tỷ trọng vốn của 4 Hãng -->
+        <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/30">
+          <div class="flex items-center justify-between text-xs mb-1.5 whitespace-nowrap">
+            <span class="font-medium text-slate-600">Phân bổ ngân sách theo Hãng:</span>
+            <span id="rightAllocationText" class="font-bold text-slate-900 tabular-nums">205,8 tr / 250,0 tr (82,3%)</span>
+          </div>
+          <!-- Stacked Bar 4 hãng -->
+          <div id="supplierStackedBar" class="w-full h-2 bg-slate-100 rounded-full overflow-hidden flex gap-0.5">
+            <!-- Render bằng JS -->
+          </div>
+        </div>
+
+        <!-- Danh sách 4 Thẻ Đơn Nhập theo Hãng -->
+        <div id="supplierCardsContainer" class="p-3.5 space-y-2.5 divide-y divide-slate-100/0">
+          <!-- Render bằng JS -->
+        </div>
+
+        <!-- Hộp thông báo ưu đãi vận chuyển & chiết khấu -->
+        <div class="px-4 pb-3">
+          <div id="shippingBenefitBox" class="p-3 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-blue-950 flex items-start gap-2.5">
+            <span class="text-base leading-none mt-0.5">🚚</span>
+            <div class="leading-relaxed">
+              <strong id="shippingBenefitTitle" class="font-semibold">Tất cả 4 đơn đều đạt Miễn phí vận chuyển (&gt;10 tr/đơn)</strong>
+              <div id="shippingBenefitSub" class="text-[11px] text-blue-800 mt-0.5">
+                Hưởng thêm chiết khấu 1,5% thanh toán sớm (tiết kiệm <strong class="tabular-nums">+3,09 triệu đ</strong>).
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACTION FOOTER CỘT PHẢI (CHỐNG RỚT CHỮ 100%) -->
+        <div class="p-3.5 bg-slate-50 border-t border-slate-200/90 flex items-center justify-between gap-2 whitespace-nowrap">
+          <button onclick="showToast('Đã lưu bản nháp kế hoạch nhập hàng (4 đơn)')" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 transition cursor-pointer shrink-0">
+            💾 Lưu bản nháp
+          </button>
+          <button id="approveAllOrdersBtn" onclick="openApproveModal()" class="w-full px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition cursor-pointer flex items-center justify-center gap-1.5">
+            <span>🚀</span>
+            <span id="approveBtnText">Duyệt &amp; Xuất 4 Đơn Nhập (205,8 tr)</span>
+          </button>
+        </div>
+      </div>
+
+    </section>
+  </div>
+
+  <!-- SLIDE-OVER DRAWER: CHI TIẾT PHIẾU ĐẶT NHẬP CỦA TỪNG HÃNG -->
+  <div id="drawerBackdrop" onclick="closeSupplierDrawer()" class="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-40 hidden"></div>
+  <aside id="supplierDrawer" class="fixed top-0 right-0 h-full w-[480px] bg-white shadow-2xl border-l border-slate-200 z-50 transform translate-x-full transition-transform duration-200 flex flex-col justify-between">
+    <div class="p-5 overflow-y-auto space-y-4">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+        <div>
+          <span id="drawerSupplierBadge" class="inline-block px-2 py-0.5 rounded text-[11px] font-bold mb-1 bg-blue-50 text-blue-700 border border-blue-200">
+            PHIẾU ĐẶT NHẬP HÀNG HÃNG
+          </span>
+          <h3 id="drawerSupplierTitle" class="text-base font-bold text-slate-900"></h3>
+          <p id="drawerSupplierMeta" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button onclick="closeSupplierDrawer()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+
+      <div id="drawerSupplierBody" class="space-y-4 text-xs"></div>
+    </div>
+
+    <div class="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2 whitespace-nowrap">
+      <button onclick="closeSupplierDrawer()" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer">
+        Đóng
+      </button>
+      <div class="flex items-center gap-2">
+        <button onclick="showToast('Đã xuất file PDF Phiếu đặt nhập hàng gửi Nhà phân phối')" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer">
+          🖨️ In / Xuất PDF
+        </button>
+        <button id="drawerApproveSingleBtn" class="px-4 py-2 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition cursor-pointer">
+          Gửi đơn nhập cho Hãng này →
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MODAL XÁC NHẬN PHÊ DUYỆT & PHÁT HÀNH 4 ĐƠN NHẬP HÀNG -->
+  <div id="approveModal" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Xác nhận Phê duyệt &amp; Phát hành Đơn nhập hàng</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Hệ thống sẽ tách thành các phiếu đặt hàng riêng cho từng Nhà phân phối</p>
+        </div>
+        <button onclick="closeApproveModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+      </div>
+
+      <div id="approveModalBody" class="space-y-3 text-xs">
+        <!-- Render bằng JS -->
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 whitespace-nowrap">
+        <button onclick="closeApproveModal()" class="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">
+          Xem lại số lượng
+        </button>
+        <button onclick="confirmApproveAllOrders()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm cursor-pointer">
+          ✓ Xác nhận phát hành &amp; Gửi Email/Zalo cho 4 Hãng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST THÔNG BÁO -->
+  <div id="toastBox" class="fixed top-5 right-5 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg border border-slate-700"></div>
+
+  <script>
+    let currentRole = 'OWNER';
+    let forecastCycle = 14; // 14 hoặc 30 ngày
+    let budgetCap = 250.0;  // Triệu đồng
+    let selectedBrand = 'ALL';
+    let showAdequate = false;
+
+    // Dữ liệu gốc chuẩn theo ảnh chụp Module 4
+    const skuList = [
+      {
+        id: 'ML-DK-FTKB25',
+        name: 'Điều hòa Daikin Inverter 1HP FTKB25WAVMV',
+        shortModel: 'Daikin 1HP FTKB25',
+        supplier: 'Daikin VN',
+        supplierColor: 'bg-slate-900',
+        supplierBadge: 'bg-slate-100 text-slate-800 border-slate-300',
+        unitName: 'bộ',
+        lotStep: 2, // Làm tròn theo cặp / kiện 2 bộ
+        lotRuleText: 'Bội số 2 bộ (Chẵn lô)',
+        avl: 2,
+        inc: 0,
+        backorder: 0,
+        baseDemand14: 15, // Nhu cầu + An toàn 14 ngày = 15, Khả dụng = 2 => Thiếu 13 => Đề xuất 12 bộ (làm tròn chẵn)
+        defaultOrder14: 12,
+        orderQty: 12,
+        unitCost: 8.6, // 12 * 8.6 = 103.2 tr
+        priority: 1,
+        noteTag: 'Đã làm tròn chẵn lô',
+        isAdequate: false
+      },
+      {
+        id: 'TV-SN-55X80K',
+        name: 'Smart Tivi Sony 4K 55 inch KD-55X80K',
+        shortModel: 'Sony 4K 55" 55X80K',
+        supplier: 'Sony VN',
+        supplierColor: 'bg-emerald-600',
+        supplierBadge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        unitName: 'máy',
+        lotStep: 1,
+        lotRuleText: 'Tối thiểu 3 máy/lô',
+        avl: 5,
+        inc: 0,
+        backorder: 0,
+        baseDemand14: 10, // Nhu cầu 10, AVL 5 => Thiếu 5 => Đề xuất 5 máy
+        defaultOrder14: 5,
+        orderQty: 5,
+        unitCost: 13.2, // 5 * 13.2 = 66.0 tr
+        priority: 2,
+        noteTag: 'Đúng bằng lượng thiếu',
+        isAdequate: false
+      },
+      {
+        id: 'ML-CS-TC09',
+        name: 'Điều hòa Casper Inverter 1HP TC-09IS35',
+        shortModel: 'Casper 1HP TC-09',
+        supplier: 'Casper VN',
+        supplierColor: 'bg-amber-500',
+        supplierBadge: 'bg-amber-50 text-amber-800 border-amber-200',
+        unitName: 'bộ',
+        lotStep: 1,
+        lotRuleText: 'Bù nợ đơn khách cọc',
+        avl: 0,
+        inc: 15,
+        backorder: 3, // Nợ giao khách 3 bộ
+        baseDemand14: 17, // Nhu cầu 17 + Nợ 3 - Đang về 15 = Thiếu 5 bộ
+        defaultOrder14: 5,
+        orderQty: 5,
+        unitCost: 5.1, // 5 * 5.1 = 25.5 tr
+        priority: 3,
+        noteTag: 'Bù 3 bộ nợ khách + an toàn',
+        isAdequate: false
+      },
+      {
+        id: 'MG-TB-85K',
+        name: 'Máy giặt Toshiba Inverter 8.5kg TW-BH95S2V',
+        shortModel: 'Toshiba 8.5kg',
+        supplier: 'Toshiba VN',
+        supplierColor: 'bg-blue-600',
+        supplierBadge: 'bg-blue-50 text-blue-800 border-blue-200',
+        unitName: 'máy',
+        lotStep: 1,
+        lotRuleText: 'Chẵn kiện xe tải nhỏ',
+        avl: 0,
+        inc: 10,
+        backorder: 4, // Nợ giao khách 4 máy
+        baseDemand14: 9, // Nhu cầu 9 + Nợ 4 - Đang về 10 = Thiếu 3 máy
+        defaultOrder14: 3,
+        orderQty: 3,
+        unitCost: 3.7, // 3 * 3.7 = 11.1 tr
+        priority: 4,
+        noteTag: 'Bù nợ đơn + tồn đệm',
+        isAdequate: false
+      },
+      {
+        id: 'TL-AQ-180L',
+        name: 'Tủ lạnh Aqua Inverter 180 Lít AQR-T219FA',
+        shortModel: 'Tủ lạnh Aqua 180L',
+        supplier: 'Aqua VN',
+        supplierColor: 'bg-teal-500',
+        supplierBadge: 'bg-teal-50 text-teal-800 border-teal-200',
+        unitName: 'tủ',
+        lotStep: 1,
+        lotRuleText: 'Đủ bao phủ 14 ngày tới',
+        avl: 0,
+        inc: 12,
+        backorder: 0,
+        baseDemand14: 11, // Đang về 12 >= Cầu 11 => Đạt 109%, không cần nhập thêm
+        defaultOrder14: 0,
+        orderQty: 0,
+        unitCost: 4.5,
+        priority: 5,
+        noteTag: 'Đạt 109% định mức (Không cần đặt)',
+        isAdequate: true
+      }
+    ];
+
+    function formatTr(val) {
+      if (currentRole === 'SALES') return '****** đ';
+      return val.toFixed(1).replace('.', ',') + ' tr';
+    }
+
+    function formatTrieuFull(val) {
+      if (currentRole === 'SALES') return '****** đ';
+      return val.toFixed(1).replace('.', ',') + ' triệu đ';
+    }
+
+    function setGlobalRole(role) {
+      currentRole = role;
+      const ownerBtn = document.getElementById('roleOwnerBtn');
+      const salesBtn = document.getElementById('roleSalesBtn');
+      if (role === 'OWNER') {
+        ownerBtn.className = 'px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        salesBtn.className = 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        showToast('Đã chuyển sang vai trò Chủ cửa hàng: Hiển thị đầy đủ đơn giá nhập & ngân sách');
+      } else {
+        salesBtn.className = 'px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        ownerBtn.className = 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        showToast('Đã chuyển sang vai trò Bán hàng: Tự động che Giá nhập & Ngân sách (RBAC)');
+      }
+      renderAll();
+    }
+
+    function setForecastCycle(days) {
+      forecastCycle = days;
+      const btn14 = document.getElementById('cycle14Btn');
+      const btn30 = document.getElementById('cycle30Btn');
+      if (days === 14) {
+        btn14.className = 'px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        btn30.className = 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        skuList.forEach(item => {
+          item.orderQty = item.defaultOrder14;
+          item.noteTag = item.isAdequate ? 'Đạt 109% định mức' : 'Đề xuất chuẩn 14 ngày';
+        });
+        document.getElementById('kpiCycleNote').textContent = 'Thiếu hàng trong 14 ngày tới nếu chưa đặt';
+        showToast('Đã chuyển sang dự báo nhu cầu 14 ngày tới');
+      } else {
+        btn30.className = 'px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        btn14.className = 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        skuList.forEach(item => {
+          if (!item.isAdequate) {
+            const raw30 = Math.ceil(item.defaultOrder14 * 1.8);
+            item.orderQty = item.lotStep > 1 ? Math.ceil(raw30 / item.lotStep) * item.lotStep : raw30;
+            item.noteTag = 'Dự trữ cho chu kỳ 30 ngày';
+          } else {
+            item.orderQty = 4;
+            item.noteTag = 'Bổ sung cho chu kỳ 30 ngày';
+          }
+        });
+        document.getElementById('kpiCycleNote').textContent = 'Dự báo nhu cầu mở rộng cho 30 ngày tới';
+        showToast('Đã chuyển sang chu kỳ 30 ngày: Tự động tăng lượng nhập đề xuất');
+      }
+      renderAll();
+    }
+
+    function toggleBudgetDropdown() {
+      const el = document.getElementById('budgetDropdown');
+      el.classList.toggle('hidden');
+    }
+
+    function setBudgetCap(val) {
+      budgetCap = val;
+      document.getElementById('customBudgetInput').value = val;
+      document.getElementById('budgetDropdown').classList.add('hidden');
+      renderAll();
+      showToast('Đã cập nhật Trần ngân sách chu kỳ: ' + val.toFixed(1).replace('.', ',') + ' triệu đ');
+    }
+
+    function applyCustomBudget() {
+      const val = parseFloat(document.getElementById('customBudgetInput').value) || 250;
+      setBudgetCap(Math.max(50, val));
+    }
+
+    function resetDefaultQuantities() {
+      forecastCycle = 14;
+      document.getElementById('cycle14Btn').className = 'px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+      document.getElementById('cycle30Btn').className = 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      skuList.forEach(item => {
+        item.orderQty = item.defaultOrder14;
+        item.noteTag = item.id === 'ML-DK-FTKB25' ? 'Đã làm tròn chẵn lô' : 'Đề xuất chuẩn 14 ngày';
+      });
+      renderAll();
+      showToast('Đã khôi phục số lượng đề xuất tối ưu ban đầu (25 thiết bị · 205,8 triệu đ)');
+    }
+
+    function autoBalanceBudget() {
+      let totalCost = getTotalCost();
+      if (totalCost <= budgetCap) {
+        showToast('Tổng dự toán (' + totalCost.toFixed(1).replace('.', ',') + ' tr) đã nằm trong trần ngân sách ' + budgetCap.toFixed(1).replace('.', ',') + ' tr!');
+        return;
+      }
+
+      // Cắt giảm thông minh từ mã ưu tiên thấp lên cao nhưng giữ tối thiểu 1 lô
+      const adjustable = [...skuList].filter(s => s.orderQty > 0).sort((a, b) => b.priority - a.priority);
+      while (getTotalCost() > budgetCap) {
+        let changed = false;
+        for (const item of adjustable) {
+          const minKeep = item.isAdequate ? 0 : item.lotStep;
+          if (item.orderQty - item.lotStep >= minKeep) {
+            item.orderQty -= item.lotStep;
+            item.noteTag = 'Đã co giãn vừa trần ngân sách';
+            changed = true;
+            if (getTotalCost() <= budgetCap) break;
+          }
+        }
+        if (!changed) break;
+      }
+      renderAll();
+      showToast('Đã tự động cân đối lượng nhập vừa khít trần ngân sách ' + budgetCap.toFixed(1).replace('.', ',') + ' triệu đ');
+    }
+
+    function adjustQty(id, delta) {
+      const item = skuList.find(s => s.id === id);
+      if (!item) return;
+      const step = item.lotStep || 1;
+      const nextVal = Math.max(0, item.orderQty + delta * step);
+      item.orderQty = nextVal;
+      item.noteTag = nextVal === item.defaultOrder14 ? 'Đề xuất chuẩn hệ thống' : 'Chủ cửa hàng điều chỉnh tay';
+      renderAll();
+    }
+
+    function setBrandFilter(brand) {
+      selectedBrand = brand;
+      const brands = ['ALL', 'Daikin VN', 'Sony VN', 'Casper VN', 'Toshiba VN'];
+      brands.forEach(b => {
+        const btn = document.getElementById('brand-' + b);
+        if (!btn) return;
+        if (b === brand) {
+          btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition flex items-center gap-1.5 cursor-pointer';
+        } else {
+          btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition flex items-center gap-1.5 cursor-pointer';
+        }
+      });
+      renderAll();
+    }
+
+    function toggleShowAdequate() {
+      showAdequate = !showAdequate;
+      document.getElementById('adequateCheckbox').checked = showAdequate;
+      document.getElementById('kpiToggleAquaText').textContent = showAdequate ? 'Đang hiện mã đủ tồn' : '+1 mã đủ tồn';
+      renderAll();
+    }
+
+    function getTotalCost() {
+      return skuList.reduce((acc, s) => acc + s.orderQty * s.unitCost, 0);
+    }
+
+    function getTotalUnits() {
+      return skuList.reduce((acc, s) => acc + s.orderQty, 0);
+    }
+
+    function renderAll() {
+      const totalCost = getTotalCost();
+      const totalUnits = getTotalUnits();
+      const activeOrders = skuList.filter(s => s.orderQty > 0);
+      const activeOrderCount = activeOrders.length;
+
+      // Cập nhật Header & KPI
+      document.getElementById('headerOrderBadge').textContent = `${activeOrderCount} ĐƠN NHẬP ĐỀ XUẤT`;
+      document.getElementById('headerBudgetText').textContent = currentRole === 'SALES' ? '****** đ' : budgetCap.toFixed(1).replace('.', ',') + ' tr';
+      document.getElementById('kpiSkuCount').textContent = `${activeOrderCount} mã trọng yếu`;
+      document.getElementById('kpiTotalUnits').textContent = `${totalUnits} thiết bị`;
+      document.getElementById('kpiTotalCost').textContent = formatTrieuFull(totalCost);
+      document.getElementById('kpiCapLabel').textContent = currentRole === 'SALES' ? '/ Trần ******' : `/ Trần ${budgetCap.toFixed(1).replace('.', ',')} tr`;
+
+      const pct = Math.min(100, (totalCost / budgetCap) * 100);
+      const rawPct = (totalCost / budgetCap) * 100;
+      const barEl = document.getElementById('kpiBudgetBar');
+      const badgeEl = document.getElementById('kpiBudgetBadge');
+      const dotEl = document.getElementById('kpiBudgetDot');
+      const remainEl = document.getElementById('kpiBudgetRemain');
+      const rightSummaryBadge = document.getElementById('rightSummaryBadge');
+
+      barEl.style.width = `${pct.toFixed(1)}%`;
+
+      if (totalCost <= budgetCap) {
+        const remain = budgetCap - totalCost;
+        barEl.className = 'h-full bg-emerald-500 rounded-full transition-all duration-200';
+        badgeEl.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 tabular-nums';
+        badgeEl.textContent = `${rawPct.toFixed(1).replace('.', ',')}% ngân sách`;
+        dotEl.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        remainEl.className = 'text-emerald-700 font-medium tabular-nums';
+        remainEl.textContent = currentRole === 'SALES' ? 'Trong hạn mức cho phép' : `Còn dư: +${remain.toFixed(1).replace('.', ',')} triệu đ`;
+        rightSummaryBadge.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        rightSummaryBadge.textContent = 'Trong trần ngân sách';
+      } else {
+        const over = totalCost - budgetCap;
+        barEl.className = 'h-full bg-rose-600 rounded-full transition-all duration-200';
+        badgeEl.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 tabular-nums';
+        badgeEl.textContent = `Vượt trần (${rawPct.toFixed(1).replace('.', ',')}%)`;
+        dotEl.className = 'w-2 h-2 rounded-full bg-rose-600 animate-ping';
+        remainEl.className = 'text-rose-600 font-semibold tabular-nums';
+        remainEl.textContent = currentRole === 'SALES' ? 'Vượt trần ngân sách!' : `Vượt trần: -${over.toFixed(1).replace('.', ',')} triệu đ`;
+        rightSummaryBadge.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200';
+        rightSummaryBadge.textContent = 'Vượt trần ngân sách!';
+      }
+
+      // Tính Freeship (>10 tr/đơn) & Chiết khấu 1.5%
+      const freeshipOrders = activeOrders.filter(s => (s.orderQty * s.unitCost) >= 10.0).length;
+      const savings = totalCost * 0.015;
+      document.getElementById('kpiFreeshipBadge').textContent = `${freeshipOrders}/${activeOrderCount} đơn đạt Freeship`;
+      document.getElementById('kpiSavingsVal').textContent = currentRole === 'SALES' ? '****** đ' : `+${savings.toFixed(2).replace('.', ',')} triệu đ`;
+
+      document.getElementById('rightAllocationText').textContent =
+        currentRole === 'SALES'
+          ? `Đã phân bổ ${rawPct.toFixed(1).replace('.', ',')}% ngân sách`
+          : `${totalCost.toFixed(1).replace('.', ',')} tr / ${budgetCap.toFixed(1).replace('.', ',')} tr (${rawPct.toFixed(1).replace('.', ',')}%)`;
+
+      document.getElementById('approveBtnText').textContent =
+        currentRole === 'SALES'
+          ? `Trình duyệt ${activeOrderCount} Đơn Nhập Hàng`
+          : `Duyệt & Xuất ${activeOrderCount} Đơn Nhập (${totalCost.toFixed(1).replace('.', ',')} tr)`;
+
+      renderTable();
+      renderSupplierCards(totalCost, activeOrders, freeshipOrders, savings);
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('replenishTableBody');
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      let filtered = skuList.filter(item => {
+        if (!showAdequate && item.isAdequate) return false;
+        if (selectedBrand !== 'ALL' && item.supplier !== selectedBrand) return false;
+        if (query) {
+          return (
+            item.name.toLowerCase().includes(query) ||
+            item.id.toLowerCase().includes(query) ||
+            item.supplier.toLowerCase().includes(query)
+          );
+        }
+        return true;
+      });
+
+      tbody.innerHTML = filtered.map(item => {
+        const multiplier = forecastCycle === 30 ? 1.8 : 1;
+        const demand = Math.round(item.baseDemand14 * multiplier);
+        const effectiveSupply = item.avl + item.inc - item.backorder;
+        const shortage = Math.max(0, demand - effectiveSupply);
+
+        // Tính phần trăm 3 khúc trên thanh trực quan
+        const totalScale = Math.max(demand, item.avl + item.inc, 1);
+        const avlPct = Math.round((item.avl / totalScale) * 100);
+        const incPct = Math.round((Math.max(0, item.inc - item.backorder) / totalScale) * 100);
+        const gapPct = Math.max(0, 100 - avlPct - incPct);
+
+        const lineCost = item.orderQty * item.unitCost;
+
+        return `
+          <tr class="hover:bg-slate-50/90 transition whitespace-nowrap ${item.isAdequate ? 'bg-slate-50/40' : ''}">
+            <!-- Cột 1: Sản phẩm & Nhà phân phối -->
+            <td class="pl-4 pr-2 py-3.5 align-middle">
+              <div class="font-semibold text-slate-900 text-[13px] truncate" title="${item.name}">
+                ${item.name}
+              </div>
+              <div class="flex items-center gap-1.5 text-[11px] text-slate-500 mt-1">
+                <span class="font-mono font-medium text-slate-600">${item.id}</span>
+                <span>·</span>
+                <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold border ${item.supplierBadge}">${item.supplier}</span>
+                <span>·</span>
+                <span>${item.lotRuleText}</span>
+              </div>
+            </td>
+
+            <!-- Cột 2: Tồn khả dụng & Đang về -->
+            <td class="px-2.5 py-3.5 align-middle">
+              <div class="flex items-center gap-1.5 text-xs">
+                <span class="font-semibold text-slate-800 tabular-nums">Khả dụng: ${item.avl} ${item.unitName}</span>
+                ${item.inc > 0 ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">+${item.inc} đang về</span>` : ''}
+              </div>
+              <div class="text-[11px] mt-1">
+                ${item.backorder > 0
+                  ? `<span class="text-amber-700 font-medium">⚠ Đang nợ giao khách: ${item.backorder} ${item.unitName}</span>`
+                  : `<span class="text-slate-400">Không có đơn nợ khách</span>`
+                }
+              </div>
+            </td>
+
+            <!-- Cột 3: Nhu cầu & Khoảng thiếu (Thanh 3 màu rõ nghĩa) -->
+            <td class="px-2.5 py-3.5 align-middle">
+              <div class="flex items-center justify-between text-[11px] mb-1.5">
+                <span class="text-slate-600">Cầu an toàn: <strong class="text-slate-900 tabular-nums">${demand} ${item.unitName}</strong></span>
+                ${shortage > 0
+                  ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200 tabular-nums">Thiếu ${shortage} ${item.unitName}</span>`
+                  : `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Đủ tồn (109%)</span>`
+                }
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden flex">
+                ${avlPct > 0 ? `<div class="h-full bg-emerald-500" style="width:${avlPct}%" title="Khả dụng"></div>` : ''}
+                ${incPct > 0 ? `<div class="h-full bg-blue-600" style="width:${incPct}%" title="Đang về"></div>` : ''}
+                ${gapPct > 0 ? `<div class="h-full gap-pattern" style="width:${gapPct}%" title="Khoảng thiếu"></div>` : ''}
+              </div>
+            </td>
+
+            <!-- Cột 4: Lượng nhập đề xuất (Nút - / + tương tác) -->
+            <td class="px-2.5 py-3.5 align-middle text-center">
+              <div class="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                <button onclick="adjustQty('${item.id}', -1)" class="w-6 h-6 rounded-md bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-sm transition cursor-pointer">−</button>
+                <span class="px-2.5 font-bold text-[13px] text-slate-900 tabular-nums min-w-[54px] text-center">
+                  ${item.orderQty} ${item.unitName}
+                </span>
+                <button onclick="adjustQty('${item.id}', 1)" class="w-6 h-6 rounded-md bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-sm transition cursor-pointer">+</button>
+              </div>
+              <div class="text-[10px] text-slate-500 mt-1 truncate">${item.noteTag}</div>
+            </td>
+
+            <!-- Cột 5: Đơn giá nhập & Thành tiền -->
+            <td class="pl-2.5 pr-4 py-3.5 align-middle text-right tabular-nums">
+              <div class="font-bold text-[13px] ${lineCost > 0 ? 'text-slate-900' : 'text-slate-400'}">
+                ${lineCost > 0 ? formatTr(lineCost) : '0 đ'}
+              </div>
+              <div class="text-[11px] text-slate-400 mt-1">
+                Giá nhập: ${formatTr(item.unitCost)}/${item.unitName}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderSupplierCards(totalCost, activeOrders, freeshipOrders, savings) {
+      const barContainer = document.getElementById('supplierStackedBar');
+      const cardsContainer = document.getElementById('supplierCardsContainer');
+
+      // Thanh phân bổ 4 hãng
+      barContainer.innerHTML = skuList
+        .filter(s => s.orderQty > 0)
+        .map(s => {
+          const cost = s.orderQty * s.unitCost;
+          const widthPct = totalCost > 0 ? (cost / Math.max(totalCost, budgetCap)) * 100 : 0;
+          return `<div class="h-full ${s.supplierColor} transition-all duration-200" style="width: ${widthPct.toFixed(1)}%" title="${s.supplier}: ${cost.toFixed(1)} tr"></div>`;
+        })
+        .join('');
+
+      // Danh sách thẻ theo hãng
+      const visibleSuppliers = skuList.filter(s => s.orderQty > 0 || showAdequate);
+      cardsContainer.innerHTML = visibleSuppliers.map(s => {
+        const cost = s.orderQty * s.unitCost;
+        const sharePct = totalCost > 0 ? (cost / totalCost) * 100 : 0;
+        const qualifiesFreeship = cost >= 10.0;
+
+        return `
+          <div class="p-3 rounded-xl border ${cost > 0 ? 'border-slate-200/90 bg-white hover:border-slate-300' : 'border-dashed border-slate-200 bg-slate-50/50'} transition">
+            <div class="flex items-center justify-between gap-2 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-sm ${s.supplierColor}"></span>
+                <span class="font-bold text-xs text-slate-900">${s.supplier}</span>
+                <span class="text-[11px] text-slate-500">· 1 mã (${s.orderQty} ${s.unitName})</span>
+              </div>
+              <div class="font-bold text-sm text-slate-900 tabular-nums">
+                ${cost > 0 ? formatTr(cost) : '0 đ'}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 mt-2 text-[11px] whitespace-nowrap">
+              <div class="flex items-center gap-1.5">
+                ${cost === 0
+                  ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-medium">Chưa cần đặt nhập</span>`
+                  : qualifiesFreeship
+                    ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 font-semibold">✓ Đạt Freeship (&gt;10 tr)</span>`
+                    : `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">⚠ Chưa đủ 10 tr Freeship</span>`
+                }
+                ${cost > 0 ? `<span class="text-slate-400 tabular-nums">${sharePct.toFixed(1).replace('.', ',')}% vốn</span>` : ''}
+              </div>
+
+              <button onclick="openSupplierDrawer('${s.id}')" class="font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">
+                Xem phiếu nhập →
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Cập nhật hộp thông báo Freeship ở cột phải
+      const titleEl = document.getElementById('shippingBenefitTitle');
+      const subEl = document.getElementById('shippingBenefitSub');
+      if (freeshipOrders === activeOrders.length && activeOrders.length > 0) {
+        titleEl.textContent = `Tất cả ${activeOrders.length} đơn đều đạt Miễn phí vận chuyển (>10 tr/đơn)`;
+        subEl.innerHTML = `Hưởng thêm chiết khấu 1,5% thanh toán sớm (tiết kiệm <strong class="tabular-nums">${currentRole === 'SALES' ? '****** đ' : '+' + savings.toFixed(2).replace('.', ',') + ' triệu đ'}</strong>).`;
+      } else {
+        titleEl.textContent = `Có ${freeshipOrders}/${activeOrders.length} đơn đạt mức Miễn phí vận chuyển (>10 tr)`;
+        subEl.innerHTML = `Gợi ý: Tăng nhẹ lượng nhập ở đơn dưới 10 tr để không mất phí xe tải giao hàng.`;
+      }
+    }
+
+    function openSupplierDrawer(skuId) {
+      const s = skuList.find(item => item.id === skuId);
+      if (!s) return;
+      const cost = s.orderQty * s.unitCost;
+      const discount = cost * 0.015;
+      const netPay = cost - discount;
+
+      document.getElementById('drawerSupplierTitle').textContent = `Nhà phân phối: ${s.supplier}`;
+      document.getElementById('drawerSupplierMeta').textContent = `Mã phiếu dự kiến: #DN-2026-${s.id.slice(-4)} · Giao về Kho Cầu Giấy`;
+
+      document.getElementById('drawerSupplierBody').innerHTML = `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+          <div class="flex justify-between">
+            <span class="text-slate-500">Mặt hàng đặt nhập:</span>
+            <strong class="text-slate-900">${s.name}</strong>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Số lượng đặt (${s.lotRuleText}):</span>
+            <strong class="text-slate-900 tabular-nums">${s.orderQty} ${s.unitName}</strong>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Đơn giá nhập chuẩn:</span>
+            <strong class="text-slate-900 tabular-nums">${formatTr(s.unitCost)} / ${s.unitName}</strong>
+          </div>
+          <div class="flex justify-between pt-2 border-t border-slate-200">
+            <span class="text-slate-600 font-medium">Tổng giá trị tiền hàng:</span>
+            <strong class="text-slate-900 tabular-nums">${formatTrieuFull(cost)}</strong>
+          </div>
+          <div class="flex justify-between text-emerald-700">
+            <span>Chiết khấu thanh toán sớm (-1,5%):</span>
+            <strong class="tabular-nums">-${currentRole === 'SALES' ? '******' : discount.toFixed(2).replace('.', ',') + ' triệu đ'}</strong>
+          </div>
+          <div class="flex justify-between text-base font-bold text-blue-600 pt-2 border-t border-slate-200">
+            <span>Thực chi thanh toán hãng:</span>
+            <span class="tabular-nums">${formatTrieuFull(netPay)}</span>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-1">
+          <div class="font-bold text-emerald-950">Điều kiện giao nhận &amp; Công nợ:</div>
+          <p class="text-emerald-900 leading-relaxed">
+            ${cost >= 10 ? '✓ Đạt ngưỡng đơn trên 10 triệu: Hãng miễn phí 100% cước xe tải giao tận kho.' : '⚠ Đơn dưới 10 triệu: Phát sinh phí vận chuyển dự kiến 350.000 đ.'}
+            Thời gian hãng giao dự kiến: <strong>4 ngày</strong>.
+          </p>
+        </div>
+      `;
+
+      document.getElementById('drawerApproveSingleBtn').onclick = () => {
+        closeSupplierDrawer();
+        showToast(`Đã duyệt & gửi phiếu đặt nhập ${s.orderQty} ${s.unitName} cho ${s.supplier}`);
+      };
+
+      document.getElementById('drawerBackdrop').classList.remove('hidden');
+      document.getElementById('supplierDrawer').classList.remove('translate-x-full');
+    }
+
+    function closeSupplierDrawer() {
+      document.getElementById('drawerBackdrop').classList.add('hidden');
+      document.getElementById('supplierDrawer').classList.add('translate-x-full');
+    }
+
+    function openApproveModal() {
+      if (currentRole === 'SALES') {
+        showToast('Chỉ Chủ cửa hàng mới có quyền phê duyệt giải ngân ngân sách nhập hàng!');
+        return;
+      }
+      const totalCost = getTotalCost();
+      const savings = totalCost * 0.015;
+      const activeOrders = skuList.filter(s => s.orderQty > 0);
+
+      document.getElementById('approveModalBody').innerHTML = `
+        ${totalCost > budgetCap ? `
+          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium">
+            ⚠ Lưu ý: Tổng dự toán (${totalCost.toFixed(1).replace('.', ',')} tr) đang vượt trần ngân sách cài đặt (${budgetCap.toFixed(1).replace('.', ',')} tr). Chủ cửa hàng xác nhận duyệt vượt trần?
+          </div>
+        ` : ''}
+        <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+          ${activeOrders.map(s => `
+            <div class="px-3.5 py-2.5 flex items-center justify-between bg-white">
+              <div>
+                <div class="font-bold text-slate-900">${s.supplier} — ${s.shortModel}</div>
+                <div class="text-[11px] text-slate-500">Số lượng: ${s.orderQty} ${s.unitName} · ${s.lotRuleText}</div>
+              </div>
+              <div class="font-bold text-slate-900 tabular-nums">${(s.orderQty * s.unitCost).toFixed(1).replace('.', ',')} triệu đ</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div>
+            <div class="text-slate-500">Tổng giải ngân (sau CK 1,5%):</div>
+            <div class="text-[11px] text-emerald-700 font-medium">Tiết kiệm ngay +${savings.toFixed(2).replace('.', ',')} triệu đ</div>
+          </div>
+          <div class="text-lg font-bold text-blue-600 tabular-nums">${(totalCost - savings).toFixed(2).replace('.', ',')} triệu đ</div>
+        </div>
+      `;
+
+      document.getElementById('approveModal').classList.remove('hidden');
+      document.getElementById('approveModal').classList.add('flex');
+    }
+
+    function closeApproveModal() {
+      document.getElementById('approveModal').classList.add('hidden');
+      document.getElementById('approveModal').classList.remove('flex');
+    }
+
+    function confirmApproveAllOrders() {
+      closeApproveModal();
+      showToast('🎉 Đã phát hành 4 Đơn đặt nhập hàng & đồng bộ sang mục "Hàng đang về"!');
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    window.onload = function () {
+      renderAll();
+    };
+  </script>
+</body>
+</html>

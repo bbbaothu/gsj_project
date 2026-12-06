@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tổng Quan Tồn Kho & Vốn - Cửa Hàng Điện Máy (UX Redesigned)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#152033',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F8FAFC;
+            color: #0F172A;
+            overflow-x: hidden;
+        }
+
+        /* Custom subtle scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F1F5F9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+
+        /* UX Hotspot Pulse Animation */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(79, 70, 229, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+        }
+        .ux-hotspot-badge {
+            animation: pulse-ring 2s infinite;
+        }
+
+        /* Smooth transitions */
+        .kpi-card {
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- TOP UX REVIEW BANNER (Helps owner/designer inspect UX improvements) -->
+    <div class="bg-slate-900 text-white px-4 sm:px-6 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 sticky top-0 z-30">
+        <div class="flex items-center gap-2.5">
+            <span class="bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold px-2.5 py-0.5 rounded-full text-xs flex items-center gap-1.5">
+                <i class="ph-fill ph-sparkle text-indigo-400"></i> Bản Prototype Cải Thiện UI/UX
+            </span>
+            <span class="text-slate-300 hidden md:inline">Đã áp dụng nguyên tắc: <strong>1 Thẻ = 1 Trọng tâm</strong>, <strong>Xóa bỏ lặp dữ liệu</strong> và <strong>Đồng bộ ngữ nghĩa màu sắc</strong>.</span>
+        </div>
+        <div class="flex items-center gap-3 ml-auto">
+            <button id="toggleUxNotesBtn" onclick="toggleUxHotspots()" class="px-3 py-1 rounded-lg font-medium text-xs flex items-center gap-1.5 transition-all bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm cursor-pointer">
+                <i class="ph-bold ph-lightbulb"></i>
+                <span id="uxBtnText">Đang bật Chú thích UX (5)</span>
+            </button>
+            <button onclick="openComparisonModal()" class="px-3 py-1 rounded-lg font-medium text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition-all cursor-pointer">
+                <i class="ph ph-arrows-left-right"></i> So sánh Trước & Sau
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 flex flex-col gap-5">
+
+        <!-- 1. REDESIGNED KPI CARDS ROW (1 Card = 1 Focal Metric + Integrated Progress Bar) -->
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 relative">
+            
+            <!-- UX HOTSPOT #1: Integrated Progress Bar -->
+            <div class="ux-hotspot hidden absolute -top-3 left-6 z-20 bg-indigo-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-md flex items-center gap-1.5 ux-hotspot-badge pointer-events-none">
+                <span class="w-4 h-4 rounded-full bg-white text-indigo-700 flex items-center justify-center font-bold text-[11px]">1</span>
+                <span>Gộp thanh phân bổ vốn vào Thẻ 1 (Tiết kiệm 1 khối ngang)</span>
+            </div>
+
+            <!-- CARD 1: TỔNG VỐN KHO (With Integrated Capital Allocation Bar) -->
+            <div onclick="applyFilter('all')" id="kpi-all" class="kpi-card cursor-pointer bg-white rounded-2xl p-5 border-2 border-slate-900 shadow-xs flex flex-col justify-between relative group">
+                <div>
+                    <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                        <span>TỔNG VỐN KHO</span>
+                        <span class="bg-slate-100 text-slate-600 font-medium px-2 py-0.5 rounded-md normal-case tracking-normal">16 mã · 94 máy</span>
+                    </div>
+                    <!-- Single Primary Metric -->
+                    <div class="flex items-baseline gap-2.5 my-1">
+                        <span class="text-3xl font-bold tracking-tight text-slate-900">1,30 tỷ</span>
+                        <span class="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-md">
+                            17% luân chuyển tốt
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Integrated Progress Bar (Replaces the redundant full-width block in old design) -->
+                <div class="mt-4 pt-3 border-t border-slate-100">
+                    <div class="flex justify-between text-[11px] text-slate-500 font-medium mb-1.5">
+                        <span>Cơ cấu sức khỏe vốn</span>
+                        <span class="text-rose-600 font-semibold">83% đang kẹt & giữ</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex gap-0.5 p-0.5">
+                        <div title="Đọng vốn: 929,6 tr (71,7%)" class="bg-rose-500 h-full rounded-l-full transition-all" style="width: 71.7%"></div>
+                        <div title="Giữ đơn: 146,0 tr (11,3%)" class="bg-amber-400 h-full transition-all" style="width: 11.3%"></div>
+                        <div title="Bán nhanh: 220,9 tr (17,0%)" class="bg-emerald-500 h-full rounded-r-full transition-all" style="width: 17%"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-500 mt-2">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Đọng 72%</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Giữ 11%</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Tốt 17%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- UX HOTSPOT #2: 1 Primary Number per card -->
+            <div class="ux-hotspot hidden absolute -top-3 left-[28%] z-20 bg-indigo-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-md flex items-center gap-1.5 ux-hotspot-badge pointer-events-none">
+                <span class="w-4 h-4 rounded-full bg-white text-indigo-700 flex items-center justify-center font-bold text-[11px]">2</span>
+                <span>Bỏ viền màu sặc sỡ; mỗi thẻ chỉ 1 con số chính để tránh phân tán mắt</span>
+            </div>
+
+            <!-- CARD 2: VỐN CHÔN > 60 NGÀY -->
+            <div onclick="applyFilter('stagnant')" id="kpi-stagnant" class="kpi-card cursor-pointer bg-white rounded-2xl p-5 border border-slate-200/90 hover:border-slate-300 shadow-xs flex flex-col justify-between relative group">
+                <div>
+                    <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                            VỐN CHÔN &gt; 60 NGÀY
+                        </span>
+                        <span class="text-slate-500 font-medium normal-case tracking-normal">4 mã · 64 máy</span>
+                    </div>
+                    <!-- Single Primary Metric + Pill -->
+                    <div class="flex items-baseline gap-2.5 my-1">
+                        <span class="text-3xl font-bold tracking-tight text-rose-600">929,6 tr</span>
+                        <span class="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200/60 px-2 py-0.5 rounded-md">
+                            Chiếm 71,7% vốn
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">Tiền nằm im vượt định mức, cần giải phóng</p>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span class="text-xs text-slate-400 group-hover:text-slate-600 transition-colors">Bấm để lọc 4 mã</span>
+                    <span class="text-xs font-semibold text-rose-600 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
+                        Xả thu vốn <i class="ph-bold ph-arrow-right"></i>
+                    </span>
+                </div>
+            </div>
+
+            <!-- CARD 3: GIỮ ĐƠN QUÁ HẠN -->
+            <div onclick="applyFilter('held')" id="kpi-held" class="kpi-card cursor-pointer bg-white rounded-2xl p-5 border border-slate-200/90 hover:border-slate-300 shadow-xs flex flex-col justify-between relative group">
+                <div>
+                    <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                            ĐƠN GIỮ QUÁ HẠN
+                        </span>
+                        <span class="text-slate-500 font-medium normal-case tracking-normal">Khóa 16% số máy</span>
+                    </div>
+                    <!-- Single Primary Metric focusing on the URGENT part -->
+                    <div class="flex items-baseline gap-2.5 my-1">
+                        <span class="text-3xl font-bold tracking-tight text-amber-600">4 đơn</span>
+                        <span class="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md">
+                            Kẹt 58,0 tr
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">Trong tổng số <strong>12 đơn đang giữ</strong> (15 máy · 146 tr)</p>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span class="text-xs text-slate-400 group-hover:text-slate-600 transition-colors">Bấm lọc mã có đơn giữ</span>
+                    <span class="text-xs font-semibold text-amber-600 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
+                        Xử lý 4 đơn <i class="ph-bold ph-arrow-right"></i>
+                    </span>
+                </div>
+            </div>
+
+            <!-- CARD 4: SẮP HẾT & ĐỨT HÀNG -->
+            <div onclick="applyFilter('low')" id="kpi-low" class="kpi-card cursor-pointer bg-white rounded-2xl p-5 border border-slate-200/90 hover:border-slate-300 shadow-xs flex flex-col justify-between relative group">
+                <div>
+                    <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+                            SẮP HẾT · CHƯA ĐẶT PO
+                        </span>
+                        <span class="text-rose-600 bg-rose-50 font-semibold px-2 py-0.5 rounded-md normal-case tracking-normal">Mất 19,5 tr/ngày</span>
+                    </div>
+                    <!-- Single Primary Metric -->
+                    <div class="flex items-baseline gap-2.5 my-1">
+                        <span class="text-3xl font-bold tracking-tight text-slate-900">2 mã trống</span>
+                        <span class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200/60 px-2 py-0.5 rounded-md">
+                            +2 mã xe đang về
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">Hàng bán chạy sắp đứt kho, 2 mã đang về (+25 máy)</p>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span class="text-xs text-slate-400 group-hover:text-slate-600 transition-colors">Xem các mã chạm đáy</span>
+                    <span class="text-xs font-semibold text-blue-600 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
+                        Nhập bù gấp <i class="ph-bold ph-arrow-right"></i>
+                    </span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. UNIFIED FILTER PILLS & SEARCH BAR + DATA TABLE CONTAINER -->
+        <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col relative">
+
+            <!-- UX HOTSPOT #3: Clean Unified Filter Bar -->
+            <div class="ux-hotspot hidden absolute -top-3 left-6 z-20 bg-indigo-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-md flex items-center gap-1.5 ux-hotspot-badge pointer-events-none">
+                <span class="w-4 h-4 rounded-full bg-white text-indigo-700 flex items-center justify-center font-bold text-[11px]">3</span>
+                <span>Thanh lọc đồng nhất với Thẻ KPI phía trên</span>
+            </div>
+
+            <!-- Filter & Search Header -->
+            <div class="p-3.5 sm:px-5 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <!-- Filter Pills -->
+                <div class="flex items-center gap-1.5 flex-wrap" id="filter-pills-container">
+                    <button onclick="applyFilter('all')" data-filter="all" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-900 text-white flex items-center gap-1.5 cursor-pointer">
+                        <span>Tất cả</span>
+                        <span class="px-1.5 py-0.2 rounded bg-slate-700 text-slate-100 text-[11px]">6</span>
+                    </button>
+                    <button onclick="applyFilter('stagnant')" data-filter="stagnant" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 flex items-center gap-1.5 cursor-pointer">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                        <span>Đọng vốn & Vượt trần</span>
+                        <span class="px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 font-semibold text-[11px]">4</span>
+                    </button>
+                    <button onclick="applyFilter('low')" data-filter="low" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 flex items-center gap-1.5 cursor-pointer">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                        <span>Sắp hết</span>
+                        <span class="px-1.5 py-0.2 rounded bg-blue-100 text-blue-700 font-semibold text-[11px]">2</span>
+                    </button>
+                    <button onclick="applyFilter('held')" data-filter="held" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 flex items-center gap-1.5 cursor-pointer">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                        <span>Có đơn giữ</span>
+                        <span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-semibold text-[11px]">3</span>
+                    </button>
+                    <button onclick="applyFilter('incoming')" data-filter="incoming" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 flex items-center gap-1.5 cursor-pointer">
+                        <span>Xe đang về</span>
+                        <span class="px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 font-semibold text-[11px]">2</span>
+                    </button>
+                    <button onclick="applyFilter('healthy')" data-filter="healthy" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 flex items-center gap-1.5 cursor-pointer">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span>Bán nhanh & An toàn</span>
+                        <span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 font-semibold text-[11px]">4</span>
+                    </button>
+                </div>
+
+                <!-- Right Search & Extra Filter -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <div class="relative flex-1 sm:w-52 xl:w-60">
+                        <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input 
+                            type="text" 
+                            id="searchInput"
+                            oninput="handleSearch(this.value)"
+                            placeholder="Tìm tên, model, SKU, kệ..." 
+                            class="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200/90 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-slate-400 transition-all"
+                        >
+                    </div>
+                    <button onclick="showToast('Mở bộ lọc nâng cao theo Thương hiệu, Ngành hàng, Kệ kho')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-xs font-medium text-slate-700 flex items-center gap-1.5 shrink-0 cursor-pointer">
+                        <i class="ph-bold ph-sliders-horizontal"></i>
+                        <span>Lọc thêm</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bulk Action Floating Bar (Appears when checkboxes are selected) -->
+            <div id="bulkActionBar" class="hidden bg-indigo-50/90 border-b border-indigo-100 px-5 py-2.5 items-center justify-between text-xs">
+                <div class="flex items-center gap-2 text-indigo-950 font-medium">
+                    <span class="bg-indigo-600 text-white font-bold px-2 py-0.5 rounded-md" id="selectedCountBadge">0</span>
+                    <span>mã sản phẩm đang được chọn</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="showToast('Đã tạo chiến dịch Xả tồn hàng loạt cho các mã đã chọn!')" class="px-3 py-1 bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg font-semibold transition-all cursor-pointer">
+                        Tạo lệnh Xả tồn hàng loạt
+                    </button>
+                    <button onclick="showToast('Đã tạo phiếu PO dự thảo cho các mã đã chọn!')" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold transition-all cursor-pointer">
+                        Tạo đơn đặt hàng (PO)
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4. SCAN-FRIENDLY DATA TABLE -->
+            <div class="overflow-x-auto relative">
+                
+                <!-- UX HOTSPOT #4: Removed confusing background boxes on BÁN NGAY -->
+                <div class="ux-hotspot hidden absolute top-10 left-[41%] z-20 bg-indigo-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-md flex items-center gap-1.5 ux-hotspot-badge pointer-events-none">
+                    <span class="w-4 h-4 rounded-full bg-white text-indigo-700 flex items-center justify-center font-bold text-[11px]">4</span>
+                    <span>Bỏ hộp màu Xanh/Đỏ ở cột "Bán ngay" gây mâu thuẫn ngữ nghĩa</span>
+                </div>
+
+                <!-- UX HOTSPOT #5: Clean Status Badge + Soft Action Buttons -->
+                <div class="ux-hotspot hidden absolute top-10 right-6 z-20 bg-indigo-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-md flex items-center gap-1.5 ux-hotspot-badge pointer-events-none">
+                    <span class="w-4 h-4 rounded-full bg-white text-indigo-700 flex items-center justify-center font-bold text-[11px]">5</span>
+                    <span>Rút gọn "450,0 tr", Nút Soft-button dịu mắt + Icon QR gọn gàng</span>
+                </div>
+
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            <th class="py-3 pl-5 pr-2 w-10">
+                                <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" class="rounded border-slate-300 text-slate-900 focus:ring-0 cursor-pointer">
+                            </th>
+                            <th class="py-3 px-3 min-w-[270px]">SẢN PHẨM & MÃ KỆ</th>
+                            <th class="py-3 px-3 text-right w-20" title="Tổng số lượng thực tế trong kho">TỒN</th>
+                            <th class="py-3 px-3 text-right w-20" title="Số lượng đang giữ cho đơn cọc">GIỮ</th>
+                            <th class="py-3 px-4 text-right w-28 text-slate-800" title="Số lượng có thể bán ngay (Tồn - Giữ)">BÁN NGAY</th>
+                            <th class="py-3 px-3 text-right w-24" title="Hàng đang trên đường về kho">ĐANG VỀ</th>
+                            <th class="py-3 px-4 min-w-[230px]">SỨC KHỎE TỒN KHO</th>
+                            <th class="py-3 px-4 text-right min-w-[130px]">VỐN TỒN</th>
+                            <th class="py-3 pl-4 pr-5 text-right min-w-[165px]">HÀNH ĐỘNG</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryTableBody" class="divide-y divide-slate-200/60 text-sm">
+                        <!-- Populated dynamically via JS for filtering & interactivity -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Table Footer -->
+            <div class="px-5 py-3.5 bg-slate-50/60 border-t border-slate-200/80 rounded-b-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+                <div id="tableFooterSummary">
+                    Đang hiển thị <strong class="text-slate-800">6 SKU trọng điểm</strong> cần chú ý (còn <button onclick="applyFilter('healthy')" class="underline text-slate-700 hover:text-slate-900 font-medium cursor-pointer">4 mã an toàn khác = 130,1 tr</button> đã ẩn bớt để giảm nhiễu)
+                </div>
+                <div class="flex items-center gap-1.5 text-slate-500">
+                    <i class="ph-bold ph-qr-code text-slate-700"></i>
+                    <span>Bấm vào dòng bất kỳ hoặc biểu tượng <strong>QR</strong> để xem tuổi tồn từng Serial</span>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- SLIDE-OVER DRAWER FOR SERIAL DETAILS & QUICK ACTION -->
+    <div id="drawerBackdrop" onclick="closeDrawer()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-40 hidden transition-opacity"></div>
+    <aside id="detailDrawer" class="fixed top-0 right-0 h-full w-full max-w-lg bg-white shadow-2xl border-l border-slate-200 z-50 translate-x-full transition-transform duration-300 flex flex-col">
+        <!-- Drawer Header -->
+        <div class="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-4 bg-slate-50/70">
+            <div>
+                <div class="flex items-center gap-2 mb-1">
+                    <span id="drawerSkuBadge" class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-slate-200/80 text-slate-700">TV-LG-55C3</span>
+                    <span id="drawerShelfBadge" class="text-xs font-medium text-slate-500">· Kệ A1</span>
+                </div>
+                <h3 id="drawerProductName" class="text-base font-bold text-slate-900 leading-snug">Smart Tivi OLED LG 4K 55 inch 55C3PSA</h3>
+            </div>
+            <button onclick="closeDrawer()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer">
+                <i class="ph-bold ph-x text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Drawer Body -->
+        <div class="p-6 overflow-y-auto flex-1 space-y-6">
+            <!-- Financial & Inventory Snapshot -->
+            <div class="grid grid-cols-3 gap-3">
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+                    <span class="text-[11px] font-medium text-slate-500 uppercase">Vốn đang kẹt</span>
+                    <div id="drawerTotalCapital" class="text-lg font-bold text-slate-900 mt-0.5">450,0 tr</div>
+                    <span id="drawerUnitCost" class="text-[11px] text-slate-400">Giá vốn: 22,5 tr/c</span>
+                </div>
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+                    <span class="text-[11px] font-medium text-slate-500 uppercase">Bán ngay / Tồn</span>
+                    <div id="drawerStockRatio" class="text-lg font-bold text-slate-900 mt-0.5">18 / 20 máy</div>
+                    <span id="drawerHeldInfo" class="text-[11px] text-amber-600 font-medium">Đang giữ: 2 máy</span>
+                </div>
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+                    <span class="text-[11px] font-medium text-slate-500 uppercase">Tốc độ ra hàng</span>
+                    <div id="drawerVelocity" class="text-lg font-bold text-slate-900 mt-0.5">0,2 máy/ngày</div>
+                    <span class="text-[11px] text-slate-400">Định mức chuẩn: 9 máy</span>
+                </div>
+            </div>
+
+            <!-- Decision Recommendation Box -->
+            <div id="drawerDecisionBox" class="p-4 rounded-xl border bg-amber-50/70 border-amber-200/90 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span id="drawerStatusTitle" class="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                        <i class="ph-fill ph-warning-circle text-amber-600 text-base"></i>
+                        Đề xuất cho Chủ cửa hàng
+                    </span>
+                    <span id="drawerActionTag" class="text-xs font-semibold px-2 py-0.5 rounded bg-amber-200/70 text-amber-900">Xả tồn thu vốn</span>
+                </div>
+                <p id="drawerRecommendationText" class="text-xs text-slate-700 leading-relaxed">
+                    Mã này đang vượt định mức tồn an toàn 200% (tồn 20 máy so với chuẩn 9 máy). Nếu chiết khấu xả nhẹ <strong>4% (-900k/máy)</strong> cho 10 máy cũ nhất, cửa hàng sẽ thu hồi ngay <strong>216,0 triệu đồng</strong> tiền mặt trong 14 ngày tới.
+                </p>
+            </div>
+
+            <!-- Serial List Table -->
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Danh sách Serial theo tuổi tồn kho</h4>
+                    <span class="text-xs text-slate-400">Ưu tiên xuất trước (FIFO)</span>
+                </div>
+                <div class="border border-slate-200 rounded-xl overflow-hidden">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
+                                <th class="py-2.5 px-3">Số Serial (IMEI/SN)</th>
+                                <th class="py-2.5 px-3">Vị trí</th>
+                                <th class="py-2.5 px-3">Tuổi kho</th>
+                                <th class="py-2.5 px-3 text-right">Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody id="drawerSerialList" class="divide-y divide-slate-200/70">
+                            <!-- Filled by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drawer Footer Action -->
+        <div class="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2.5">
+            <button onclick="closeDrawer()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">
+                Đóng
+            </button>
+            <button id="drawerPrimaryCta" onclick="triggerPrimaryDrawerAction()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer">
+                <i class="ph-bold ph-lightning"></i>
+                <span>Thực thi ngay</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- BEFORE VS AFTER UX COMPARISON MODAL -->
+    <div id="comparisonModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full border border-slate-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="ph-fill ph-scales text-indigo-400 text-xl"></i>
+                    <h3 class="font-bold text-base">Tổng hợp 5 Cải tiến UI/UX giúp Chủ cửa hàng ra quyết định nhanh</h3>
+                </div>
+                <button onclick="closeComparisonModal()" class="text-slate-400 hover:text-white cursor-pointer">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-sm">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 rounded-xl bg-rose-50/60 border border-rose-200/80">
+                        <div class="font-bold text-rose-900 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <i class="ph-fill ph-x-circle text-rose-600 text-base"></i> Giao diện cũ (Bị nhiễu thị giác)
+                        </div>
+                        <ul class="space-y-2 text-xs text-slate-700 list-disc pl-4">
+                            <li><strong>8 tâm điểm số to</strong> trên 4 thẻ KPI làm mắt không biết nhìn đâu trước.</li>
+                            <li><strong>Lặp lại 3 lần</strong> thông tin "Đọng vốn 929,6tr (71,7%)" ở Thẻ, Thanh ngang và Nút lọc.</li>
+                            <li><strong>Xung đột màu sắc:</strong> Cột "Bán ngay" tô nền Xanh lá (18, 22) tạo cảm giác an toàn nhưng thực chất là hàng tồn ứ đọng cần "Xả tồn".</li>
+                            <li><strong>Quá nhiều số 0:</strong> Viết `450.000.000 đ` gây mỏi mắt khi lướt bảng.</li>
+                            <li><strong>Nút bấm nặng nề:</strong> Nút Solid đặc + nút `QR 20` lặp lại đúng con số 20 ở cột Tồn.</li>
+                        </ul>
+                    </div>
+                    <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+                        <div class="font-bold text-emerald-900 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <i class="ph-fill ph-check-circle text-emerald-600 text-base"></i> Giao diện mới (Scan-friendly & Logic)
+                        </div>
+                        <ul class="space-y-2 text-xs text-slate-700 list-disc pl-4">
+                            <li><strong>1 Thẻ = 1 Chỉ số chính:</strong> Nhìn 1 giây thấy ngay số tiền kẹt (`929,6 tr`) hoặc số đơn quá hạn (`4 đơn`).</li>
+                            <li><strong>Gộp Thanh phân bổ vốn</strong> vào ngay trong Thẻ 1, tiết kiệm 15% chiều dọc màn hình.</li>
+                            <li><strong>Cột "Bán ngay" chuẩn Typography:</strong> Chỉ in đậm số, nhường hoàn toàn màu sắc cảnh báo cho cột "Sức khỏe tồn kho".</li>
+                            <li><strong>Đơn vị tiền đồng bộ:</strong> Rút gọn thành `450,0 tr` khớp với đơn vị trên thẻ KPI.</li>
+                            <li><strong>Soft CTA + Icon QR tinh gọn:</strong> Nút màu pastel dịu mắt, bỏ số đếm lặp lại trên nút QR.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeComparisonModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">
+                    Đã hiểu, quay lại trải nghiệm Prototype
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // 1. Inventory Dataset (Matches screenshot products + additional realistic items for filtering)
+        const inventoryData = [
+            {
+                id: 1,
+                name: "Smart Tivi OLED LG 4K 55 inch 55C3PSA",
+                sku: "TV-LG-55C3",
+                shelf: "Kệ A1",
+                isBestSeller: false,
+                stock: 20,
+                held: 2,
+                available: 18,
+                incoming: 0,
+                healthType: "warning", // warning | danger | info | healthy
+                healthBadge: "Vượt định mức 200%",
+                healthSubtext: "Có 1 đơn giữ quá hạn chưa giao",
+                capitalTotal: "450,0 tr",
+                capitalUnit: "22,5 tr/chiếc",
+                actionLabel: "Xả tồn",
+                actionStyle: "amber",
+                categories: ["all", "stagnant", "held"],
+                velocity: "0,2 máy/ngày",
+                recommendation: "Mã Tivi OLED này đang vượt 200% định mức tồn an toàn và có 1 đơn giữ cọc quá hạn 9 ngày. Khuyến nghị: Huỷ giữ đơn quá hạn hoặc gọi khách chốt giao ngay, đồng thời tạo combo tặng loa Soundbar hoặc giảm 4% để xả 8 máy thu về 180 triệu.",
+                serials: [
+                    { sn: "LG55C3-889102", loc: "Kệ A1-T1", age: "74 ngày", status: "Quá hạn cọc (Anh Minh)", statusColor: "rose" },
+                    { sn: "LG55C3-889105", loc: "Kệ A1-T1", age: "68 ngày", status: "Đang giữ đơn", statusColor: "amber" },
+                    { sn: "LG55C3-889119", loc: "Kệ A1-T2", age: "65 ngày", status: "Có thể bán ngay", statusColor: "slate" },
+                    { sn: "LG55C3-889140", loc: "Kho Tầng 1", age: "52 ngày", status: "Có thể bán ngay", statusColor: "slate" }
+                ]
+            },
+            {
+                id: 2,
+                name: "Điều hòa Panasonic Inverter 1.5 HP XPU12XKH-8",
+                sku: "ML-PN-XPU12",
+                shelf: "Kệ B1",
+                isBestSeller: false,
+                stock: 23,
+                held: 1,
+                available: 22,
+                incoming: 0,
+                healthType: "warning",
+                healthBadge: "Vượt trần · Cuối mùa",
+                healthSubtext: "Tồn cao sau đợt nắng nóng",
+                capitalTotal: "253,0 tr",
+                capitalUnit: "11,0 tr/bộ",
+                actionLabel: "Xả tồn",
+                actionStyle: "amber",
+                categories: ["all", "stagnant", "held"],
+                velocity: "0,3 bộ/ngày",
+                recommendation: "Đã bước vào giai đoạn cuối mùa nắng nóng, tồn kho 23 bộ đang khóa 253 triệu tiền mặt. Khuyến nghị: Tung gói 'Bao trọn vật tư & công lắp đặt' trong 7 ngày tới để đẩy nhanh 12 bộ.",
+                serials: [
+                    { sn: "PANA12-772011", loc: "Kệ B1-01", age: "62 ngày", status: "Đang giữ cọc", statusColor: "amber" },
+                    { sn: "PANA12-772018", loc: "Kệ B1-02", age: "61 ngày", status: "Có thể bán ngay", statusColor: "slate" },
+                    { sn: "PANA12-772025", loc: "Kệ B1-02", age: "59 ngày", status: "Có thể bán ngay", statusColor: "slate" }
+                ]
+            },
+            {
+                id: 3,
+                name: "Điều hòa Daikin Inverter 1 HP FTKB25WAVMV",
+                sku: "ML-DK-FTKB25",
+                shelf: "Kệ B2",
+                isBestSeller: true,
+                stock: 2,
+                held: 0,
+                available: 2,
+                incoming: 0,
+                healthType: "danger",
+                healthBadge: "Cảnh báo đứt hàng",
+                healthSubtext: "Chỉ đủ bán 1,8 ngày · Chưa đặt PO",
+                capitalTotal: "17,2 tr",
+                capitalUnit: "8,6 tr/bộ",
+                actionLabel: "Nhập gấp",
+                actionStyle: "rose",
+                categories: ["all", "low"],
+                velocity: "1,2 bộ/ngày",
+                recommendation: "Sản phẩm chủ lực (Bán chạy) chỉ còn đúng 2 bộ trong kho và chưa có đơn PO đặt hàng mới. Nếu đứt hàng, cửa hàng ước tính mất ~10,3 triệu doanh thu/ngày.",
+                serials: [
+                    { sn: "DK25W-991002", loc: "Kệ B2-T1", age: "4 ngày", status: "Sẵn sàng giao", statusColor: "emerald" },
+                    { sn: "DK25W-991004", loc: "Kệ B2-T1", age: "4 ngày", status: "Sẵn sàng giao", statusColor: "emerald" }
+                ]
+            },
+            {
+                id: 4,
+                name: "Tủ lạnh Samsung Side by Side 647L RS62R5001M9",
+                sku: "TL-SS-647L",
+                shelf: "Sảnh C1",
+                isBestSeller: false,
+                stock: 16,
+                held: 2,
+                available: 14,
+                incoming: 0,
+                healthType: "warning",
+                healthBadge: "Vượt định mức 200%",
+                healthSubtext: "Đang giữ 2 máy chờ giao khách",
+                capitalTotal: "238,4 tr",
+                capitalUnit: "14,9 tr/chiếc",
+                actionLabel: "Xả tồn",
+                actionStyle: "amber",
+                categories: ["all", "stagnant", "held"],
+                velocity: "0,15 chiếc/ngày",
+                recommendation: "Dòng Side-by-Side chiếm diện tích sàn lớn tại Sảnh C1 và đọng 238,4 triệu. Nên thưởng nóng 300k/chiếc cho nhân viên tưPG/bán hàng khi chốt thành công mã này.",
+                serials: [
+                    { sn: "SS647-33109", loc: "Sảnh C1", age: "71 ngày", status: "Giữ đơn chờ giao", statusColor: "amber" },
+                    { sn: "SS647-33112", loc: "Sảnh C1", age: "65 ngày", status: "Giữ đơn chờ giao", statusColor: "amber" },
+                    { sn: "SS647-33118", loc: "Kho Tầng 1", age: "60 ngày", status: "Có thể bán ngay", statusColor: "slate" }
+                ]
+            },
+            {
+                id: 5,
+                name: "Smart Tivi Sony 4K 55 inch KD-55X80K",
+                sku: "TV-SN-55X80K",
+                shelf: "Kệ A2",
+                isBestSeller: false,
+                stock: 5,
+                held: 0,
+                available: 5,
+                incoming: 15,
+                healthType: "info",
+                healthBadge: "Sắp chạm đáy",
+                healthSubtext: "Đủ bán 4,2 ngày · Xe đang về +15",
+                capitalTotal: "66,0 tr",
+                capitalUnit: "13,2 tr/chiếc",
+                actionLabel: "Nhập bù",
+                actionStyle: "slate",
+                categories: ["all", "low", "incoming"],
+                velocity: "1,1 chiếc/ngày",
+                recommendation: "Tồn tại kho còn 5 chiếc (đủ bán khoảng 4 ngày). Đã có chuyến xe từ nhà phân phối đang giao 15 chiếc dự kiến về kho vào chiều mai.",
+                serials: [
+                    { sn: "SN55X-44012", loc: "Kệ A2", age: "11 ngày", status: "Có thể bán ngay", statusColor: "emerald" },
+                    { sn: "SN55X-44015", loc: "Kệ A2", age: "11 ngày", status: "Có thể bán ngay", statusColor: "emerald" }
+                ]
+            },
+            {
+                id: 6,
+                name: "Máy giặt LG AI DD Inverter 9 kg FV1409S4W",
+                sku: "MG-LG-FV1409",
+                shelf: "Kho Tầng 2",
+                isBestSeller: false,
+                stock: 10,
+                held: 0,
+                available: 10,
+                incoming: 0,
+                healthType: "danger",
+                healthBadge: "Đọng vốn >60 ngày",
+                healthSubtext: "0 đơn bán ra trong 60 ngày qua",
+                capitalTotal: "74,0 tr",
+                capitalUnit: "7,4 tr/chiếc",
+                actionLabel: "Xả thu vốn",
+                actionStyle: "rose",
+                categories: ["all", "stagnant"],
+                velocity: "0,0 chiếc/ngày",
+                recommendation: "Cảnh báo đỏ: 10 chiếc nằm trên Kho Tầng 2 hoàn toàn không phát sinh đơn hàng suốt 2 tháng qua (có thể do khuất tầm mắt khách). Cần đưa 2 chiếc xuống Sảnh trưng bày và chạy giá Flash Sale xả thu hồi 74 triệu.",
+                serials: [
+                    { sn: "LGFV14-10291", loc: "Kho Tầng 2", age: "84 ngày", status: "Hàng ngâm lâu", statusColor: "rose" },
+                    { sn: "LGFV14-10294", loc: "Kho Tầng 2", age: "84 ngày", status: "Hàng ngâm lâu", statusColor: "rose" },
+                    { sn: "LGFV14-10299", loc: "Kho Tầng 2", age: "84 ngày", status: "Hàng ngâm lâu", statusColor: "rose" }
+                ]
+            },
+            // Additional safe items shown when clicking "Bán nhanh & An toàn" or "Xe đang về"
+            {
+                id: 7,
+                name: "Tủ lạnh Aqua Inverter 320 lít AQR-B399MA(WHB)",
+                sku: "TL-AQ-B399",
+                shelf: "Sảnh B2",
+                isBestSeller: true,
+                stock: 8,
+                held: 1,
+                available: 7,
+                incoming: 10,
+                healthType: "healthy",
+                healthBadge: "Vòng quay chuẩn",
+                healthSubtext: "Bán 4 máy/tuần · Xe về +10",
+                capitalTotal: "68,0 tr",
+                capitalUnit: "8,5 tr/chiếc",
+                actionLabel: "Chi tiết",
+                actionStyle: "healthy",
+                categories: ["incoming", "healthy"],
+                velocity: "0,6 chiếc/ngày",
+                recommendation: "Mã sản phẩm có tốc độ luân chuyển vốn rất tốt (vòng quay 14 ngày). Không cần can thiệp.",
+                serials: [
+                    { sn: "AQ399-5501", loc: "Sảnh B2", age: "6 ngày", status: "Tồn kho lành mạnh", statusColor: "emerald" }
+                ]
+            },
+            {
+                id: 8,
+                name: "Máy nước nóng trực tiếp Panasonic DH-4UP1VS",
+                sku: "MNN-PN-4UP1",
+                shelf: "Kệ D1",
+                isBestSeller: false,
+                stock: 10,
+                held: 0,
+                available: 10,
+                incoming: 0,
+                healthType: "healthy",
+                healthBadge: "An toàn",
+                healthSubtext: "Tồn kho tối ưu · Lợi nhuận gộp 18%",
+                capitalTotal: "29,0 tr",
+                capitalUnit: "2,9 tr/chiếc",
+                actionLabel: "Chi tiết",
+                actionStyle: "healthy",
+                categories: ["healthy"],
+                velocity: "0,5 chiếc/ngày",
+                recommendation: "Sức khỏe tồn kho hoàn toàn ổn định.",
+                serials: [
+                    { sn: "PNDH4-1102", loc: "Kệ D1", age: "9 ngày", status: "Tồn kho lành mạnh", statusColor: "emerald" }
+                ]
+            }
+        ];
+
+        let currentFilter = 'all';
+        let currentSearch = '';
+        let uxHotspotsVisible = true;
+        let selectedRowIds = new Set();
+        let activeDrawerProduct = null;
+
+        // Render Badge Styles cleanly (No visual clash)
+        function getHealthBadgeHtml(item) {
+            const styles = {
+                danger: "bg-rose-50 text-rose-700 border-rose-200/80 dot-rose-500",
+                warning: "bg-amber-50 text-amber-800 border-amber-200/80 dot-amber-500",
+                info: "bg-blue-50 text-blue-700 border-blue-200/80 dot-blue-500",
+                healthy: "bg-emerald-50 text-emerald-700 border-emerald-200/80 dot-emerald-500"
+            };
+            const dotColors = {
+                danger: "bg-rose-500",
+                warning: "bg-amber-500",
+                info: "bg-blue-600",
+                healthy: "bg-emerald-500"
+            };
+            const st = styles[item.healthType] || styles.info;
+            const dot = dotColors[item.healthType] || dotColors.info;
+
+            return `
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold border ${st}">
+                    <span class="w-1.5 h-1.5 rounded-full ${dot}"></span>
+                    <span>${item.healthBadge}</span>
+                </div>
+                <div class="text-xs text-slate-500 mt-1">${item.healthSubtext}</div>
+            `;
+        }
+
+        // Render Soft Action Button (Replaces heavy solid buttons from old UI)
+        function getActionButtonHtml(item) {
+            const btnStyles = {
+                rose: "bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border-rose-200/90 hover:border-rose-600",
+                amber: "bg-amber-50 hover:bg-amber-500 text-amber-800 hover:text-white border-amber-200/90 hover:border-amber-500",
+                slate: "bg-slate-100 hover:bg-slate-800 text-slate-700 hover:text-white border-slate-300/80 hover:border-slate-800",
+                healthy: "bg-white hover:bg-slate-100 text-slate-600 border-slate-200"
+            };
+            const styleClass = btnStyles[item.actionStyle] || btnStyles.slate;
+
+            return `
+                <div class="inline-flex items-center justify-end gap-1.5" onclick="event.stopPropagation()">
+                    <button onclick="openProductDrawer(${item.id})" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${styleClass}">
+                        ${item.actionLabel}
+                    </button>
+                    <button onclick="openProductDrawer(${item.id})" title="Xem danh sách ${item.stock} mã Serial" class="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-900 border border-slate-200/90 transition-colors cursor-pointer">
+                        <i class="ph-bold ph-qr-code text-base block"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        // Render Table Rows
+        function renderTable() {
+            const tbody = document.getElementById('inventoryTableBody');
+            const filtered = inventoryData.filter(item => {
+                const matchesCategory = item.categories.includes(currentFilter);
+                const matchesSearch = currentSearch === '' || 
+                    item.name.toLowerCase().includes(currentSearch.toLowerCase()) ||
+                    item.sku.toLowerCase().includes(currentSearch.toLowerCase()) ||
+                    item.shelf.toLowerCase().includes(currentSearch.toLowerCase());
+                return matchesCategory && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="py-12 text-center text-slate-400">
+                            <i class="ph ph-magnifying-glass text-3xl mb-2 block mx-auto"></i>
+                            Không tìm thấy mã sản phẩm nào khớp với bộ lọc hiện tại.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(item => {
+                const isChecked = selectedRowIds.has(item.id) ? 'checked' : '';
+                return `
+                    <tr onclick="openProductDrawer(${item.id})" class="hover:bg-slate-50/90 transition-colors cursor-pointer group">
+                        <td class="py-3.5 pl-5 pr-2" onclick="event.stopPropagation()">
+                            <input type="checkbox" ${isChecked} onchange="toggleRowSelect(${item.id}, this)" class="row-checkbox rounded border-slate-300 text-slate-900 focus:ring-0 cursor-pointer">
+                        </td>
+                        <td class="py-3.5 px-3">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors">${item.name}</span>
+                                ${item.isBestSeller ? `<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200/70">Bán chạy</span>` : ''}
+                            </div>
+                            <div class="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+                                <span class="font-mono font-medium text-slate-600">${item.sku}</span>
+                                <span>·</span>
+                                <span>${item.shelf}</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-3 text-right font-medium text-slate-500 tabular-nums">
+                            ${item.stock}
+                        </td>
+                        <td class="py-3.5 px-3 text-right tabular-nums">
+                            ${item.held > 0 
+                                ? `<span class="font-semibold text-amber-600">${item.held}</span>` 
+                                : `<span class="text-slate-300">0</span>`
+                            }
+                        </td>
+                        <!-- CLEAN TYPOGRAPHY ONLY FOR BÁN NGAY (No clashing green/pink background boxes) -->
+                        <td class="py-3.5 px-4 text-right tabular-nums">
+                            <span class="text-base font-bold ${item.available <= 2 ? 'text-rose-600' : 'text-slate-900'}">${item.available}</span>
+                        </td>
+                        <td class="py-3.5 px-3 text-right tabular-nums">
+                            ${item.incoming > 0 
+                                ? `<span class="inline-flex items-center gap-0.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200/60 px-2 py-0.5 rounded-md">+${item.incoming}</span>` 
+                                : `<span class="text-slate-300">0</span>`
+                            }
+                        </td>
+                        <td class="py-3.5 px-4">
+                            ${getHealthBadgeHtml(item)}
+                        </td>
+                        <td class="py-3.5 px-4 text-right tabular-nums">
+                            <div class="font-bold text-slate-900">${item.capitalTotal}</div>
+                            <div class="text-xs text-slate-400 mt-0.5">${item.capitalUnit}</div>
+                        </td>
+                        <td class="py-3.5 pl-4 pr-5 text-right">
+                            ${getActionButtonHtml(item)}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Filter Handler (Syncs KPI Cards and Filter Pills)
+        function applyFilter(filterKey) {
+            currentFilter = filterKey;
+
+            // Update Filter Pills UI
+            document.querySelectorAll('.filter-pill').forEach(btn => {
+                if (btn.dataset.filter === filterKey) {
+                    btn.className = "filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-900 text-white flex items-center gap-1.5 cursor-pointer shadow-xs";
+                } else {
+                    btn.className = "filter-pill px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 flex items-center gap-1.5 cursor-pointer";
+                }
+            });
+
+            // Update KPI Cards Active Ring
+            const kpiMap = {
+                'all': 'kpi-all',
+                'stagnant': 'kpi-stagnant',
+                'held': 'kpi-held',
+                'low': 'kpi-low'
+            };
+            ['kpi-all', 'kpi-stagnant', 'kpi-held', 'kpi-low'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (kpiMap[filterKey] === id) {
+                    el.classList.remove('border-slate-200/90', 'border');
+                    el.classList.add('border-2', 'border-slate-900');
+                } else {
+                    el.classList.remove('border-2', 'border-slate-900');
+                    el.classList.add('border', 'border-slate-200/90');
+                }
+            });
+
+            renderTable();
+        }
+
+        // Real-time Search
+        function handleSearch(val) {
+            currentSearch = val.trim();
+            renderTable();
+        }
+
+        // Checkbox Bulk Selection
+        function toggleRowSelect(id, checkbox) {
+            if (checkbox.checked) {
+                selectedRowIds.add(id);
+            } else {
+                selectedRowIds.delete(id);
+            }
+            updateBulkActionBar();
+        }
+
+        function toggleSelectAll(masterCheckbox) {
+            const checkboxes = document.querySelectorAll('.row-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = masterCheckbox.checked;
+            });
+            if (masterCheckbox.checked) {
+                inventoryData.forEach(item => {
+                    if (item.categories.includes(currentFilter)) selectedRowIds.add(item.id);
+                });
+            } else {
+                selectedRowIds.clear();
+            }
+            updateBulkActionBar();
+        }
+
+        function updateBulkActionBar() {
+            const bar = document.getElementById('bulkActionBar');
+            const countBadge = document.getElementById('selectedCountBadge');
+            if (selectedRowIds.size > 0) {
+                bar.classList.remove('hidden');
+                bar.classList.add('flex');
+                countBadge.textContent = selectedRowIds.size;
+            } else {
+                bar.classList.add('hidden');
+                bar.classList.remove('flex');
+            }
+        }
+
+        // Open Slide-over Drawer with Product & Serial Details
+        function openProductDrawer(productId) {
+            const item = inventoryData.find(p => p.id === productId);
+            if (!item) return;
+            activeDrawerProduct = item;
+
+            document.getElementById('drawerSkuBadge').textContent = item.sku;
+            document.getElementById('drawerShelfBadge').textContent = `· ${item.shelf}`;
+            document.getElementById('drawerProductName').textContent = item.name;
+            document.getElementById('drawerTotalCapital').textContent = item.capitalTotal;
+            document.getElementById('drawerUnitCost').textContent = `Giá vốn: ${item.capitalUnit}`;
+            document.getElementById('drawerStockRatio').textContent = `${item.available} / ${item.stock} máy`;
+            document.getElementById('drawerHeldInfo').textContent = item.held > 0 ? `Đang giữ cọc: ${item.held} máy` : 'Không có đơn giữ';
+            document.getElementById('drawerVelocity').textContent = item.velocity;
+            document.getElementById('drawerActionTag').textContent = item.actionLabel;
+            document.getElementById('drawerRecommendationText').textContent = item.recommendation;
+
+            // Update Primary CTA Button label inside Drawer
+            const primaryCta = document.getElementById('drawerPrimaryCta');
+            primaryCta.innerHTML = `<i class="ph-bold ph-lightning"></i><span>Thực thi: ${item.actionLabel} (${item.sku})</span>`;
+
+            // Render Serial rows
+            const serialTbody = document.getElementById('drawerSerialList');
+            serialTbody.innerHTML = item.serials.map(s => {
+                const badgeMap = {
+                    rose: 'bg-rose-50 text-rose-700 border-rose-200',
+                    amber: 'bg-amber-50 text-amber-800 border-amber-200',
+                    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    slate: 'bg-slate-100 text-slate-700 border-slate-200'
+                };
+                return `
+                    <tr>
+                        <td class="py-2.5 px-3 font-mono font-semibold text-slate-800">${s.sn}</td>
+                        <td class="py-2.5 px-3 text-slate-500">${s.loc}</td>
+                        <td class="py-2.5 px-3 font-semibold ${parseInt(s.age) > 60 ? 'text-rose-600' : 'text-slate-700'}">${s.age}</td>
+                        <td class="py-2.5 px-3 text-right">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-medium border ${badgeMap[s.statusColor]}">${s.status}</span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Show Drawer
+            document.getElementById('drawerBackdrop').classList.remove('hidden');
+            document.getElementById('detailDrawer').classList.remove('translate-x-full');
+        }
+
+        function closeDrawer() {
+            document.getElementById('drawerBackdrop').classList.add('hidden');
+            document.getElementById('detailDrawer').classList.add('translate-x-full');
+        }
+
+        function triggerPrimaryDrawerAction() {
+            if (!activeDrawerProduct) return;
+            closeDrawer();
+            showToast(`Đã khởi tạo lệnh "${activeDrawerProduct.actionLabel}" cho mã ${activeDrawerProduct.sku}!`);
+        }
+
+        // Toggle UX Hotspots Overlay
+        function toggleUxHotspots() {
+            uxHotspotsVisible = !uxHotspotsVisible;
+            const hotspots = document.querySelectorAll('.ux-hotspot');
+            const btnText = document.getElementById('uxBtnText');
+            const btn = document.getElementById('toggleUxNotesBtn');
+
+            hotspots.forEach(el => {
+                if (uxHotspotsVisible) {
+                    el.classList.remove('hidden');
+                    el.classList.add('flex');
+                } else {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                }
+            });
+
+            if (uxHotspotsVisible) {
+                btnText.textContent = "Đang bật Chú thích UX (5)";
+                btn.className = "px-3 py-1 rounded-lg font-medium text-xs flex items-center gap-1.5 transition-all bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm cursor-pointer";
+            } else {
+                btnText.textContent = "Bật Chú thích UX (5)";
+                btn.className = "px-3 py-1 rounded-lg font-medium text-xs flex items-center gap-1.5 transition-all bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer";
+            }
+        }
+
+        // Comparison Modal
+        function openComparisonModal() {
+            const modal = document.getElementById('comparisonModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        function closeComparisonModal() {
+            const modal = document.getElementById('comparisonModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Switch Top Main Tabs
+        function switchMainTab(tab) {
+            const invBtn = document.getElementById('tab-inventory');
+            const ordBtn = document.getElementById('tab-orders');
+            if (tab === 'orders') {
+                ordBtn.className = "px-4 py-2 rounded-lg text-sm font-semibold bg-slate-900 text-white shadow-sm flex items-center gap-2 transition-all cursor-pointer";
+                invBtn.className = "px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center gap-2 transition-all cursor-pointer";
+                applyFilter('held');
+                showToast("Đang lọc danh sách các mã có Đơn giữ cọc & Quá hạn");
+            } else {
+                invBtn.className = "px-4 py-2 rounded-lg text-sm font-semibold bg-slate-900 text-white shadow-sm flex items-center gap-2 transition-all cursor-pointer";
+                ordBtn.className = "px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center gap-2 transition-all cursor-pointer";
+                applyFilter('all');
+            }
+        }
+
+        function openSerialAuditModal() {
+            openProductDrawer(1);
+            showToast("Mở chế độ Kiểm kê & Tra cứu tuổi kho theo Serial");
+        }
+
+        // Custom Non-blocking Toast Message
+        function showToast(message) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = "bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2.5 pointer-events-auto transition-all duration-300";
+            toast.innerHTML = `
+                <i class="ph-fill ph-check-circle text-emerald-400 text-base shrink-0"></i>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Initialize Prototype on Load
+        window.onload = function() {
+            renderTable();
+            // Show UX hotspots initially so user can immediately see what improved
+            uxHotspotsVisible = false;
+            toggleUxHotspots();
+        };
+    </script>
+</body>
+</html>

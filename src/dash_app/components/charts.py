@@ -1,7 +1,10 @@
 """
 Thư viện dựng biểu đồ Plotly chuẩn Design System Stock Sense (Industrial Slate / Blue / Emerald / Rose / Amber).
 """
+from typing import Optional
 import plotly.graph_objects as go
+
+from src.utils.i18n import t
 
 
 def apply_stock_sense_layout(fig: go.Figure, height: int = 300, margin=None) -> go.Figure:
@@ -21,11 +24,12 @@ def apply_stock_sense_layout(fig: go.Figure, height: int = 300, margin=None) -> 
     return fig
 
 
-def empty_figure(message: str = "Chưa có dữ liệu hiển thị", height: int = 260) -> go.Figure:
+def empty_figure(message: Optional[str] = None, height: int = 260, lang: str = "vi") -> go.Figure:
     """Biểu đồ rỗng an toàn khi bộ lọc không có bản ghi hoặc ROLE_SALES bị ẩn dữ liệu vốn."""
+    resolved_msg = message if message is not None else t("common.no_data", lang)
     fig = go.Figure()
     fig.add_annotation(
-        text=message,
+        text=resolved_msg,
         xref="paper",
         yref="paper",
         x=0.5,

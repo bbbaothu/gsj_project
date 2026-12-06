@@ -147,6 +147,142 @@ class TestDashM1Overview(unittest.TestCase):
         self.assertEqual(drawer_sales["total_capital_text"], "****** đ")
         self.assertIn("****** đ", drawer_sales["unit_cost_text"])
 
+    def test_m1_i18n_en_panel_headers_filters_kpis_scatter_and_rbac(self):
+        """Kiểm tra Module 1 chế độ EN: tiêu đề bảng, dropdown value gốc, KPI VND, Scatter EN và RBAC."""
+        from src.dash_app.pages.m1_overview import build_m1_filter_options
+
+        panel_en = build_m1_panel(self.services, active=True, role="ROLE_OWNER", lang="en")
+        drawer_en = build_m1_detail_drawer(lang="en")
+        panel_str = str(panel_en)
+        drawer_str = str(drawer_en)
+
+        for text in (
+            "PRODUCT & RACK LOCATION",
+            "ON HAND",
+            "RESERVED",
+            "AVAILABLE",
+            "IN TRANSIT",
+            "STOCK HEALTH",
+            "STOCK VALUE",
+            "Inventory Health & Retail Value Matrix",
+            "Reserved Orders Management",
+            "ORDER ID & CUSTOMER",
+        ):
+            self.assertIn(text, panel_str)
+
+        for text in (
+            "Serial / IMEI",
+            "Import Date",
+            "Owner Action Recommendation",
+            "RESERVED ORDER DETAILS",
+        ):
+            self.assertIn(text, drawer_str)
+
+        # Dropdown options translate labels while keeping canonical filter values
+        opts = build_m1_filter_options(["LG", "Daikin"], lang="en")
+        cat_map = {o["value"]: o["label"] for o in opts["category"]}
+        self.assertEqual(cat_map["Tivi"], "Televisions (TVs)")
+        self.assertEqual(cat_map["Điều hòa"], "Air Conditioners")
+        shelf_map = {o["value"]: o["label"] for o in opts["shelf"]}
+        self.assertEqual(shelf_map["Kệ A1"], "Rack A1 (TV Zone)")
+
+        # EN KPIs & table preserve VND with B/M compact format
+        res_owner_en = render_m1_kpis_and_table(self.services, role="ROLE_OWNER", lang="en")
+        kpis_en_txt = str(res_owner_en["kpi_cards"])
+        self.assertIn("1.27B VND", kpis_en_txt)
+        self.assertIn("941.4M VND", kpis_en_txt)
+        self.assertIn("Locked ", kpis_en_txt)
+        self.assertNotIn("tỷ", kpis_en_txt)
+
+        table_en_txt = str(res_owner_en["table_rows"])
+        self.assertIn('LG 55" 4K OLED Smart TV 55C3PSA', table_en_txt)
+        self.assertIn("Rack A1", table_en_txt)
+
+        # EN Scatter chart labels, axes & hover
+        sc_fig = res_owner_en["scatter_fig"]
+        all_scatter_texts = [t_val for trace in sc_fig.data for t_val in list(trace.text)]
+        self.assertIn('LG 55" OLED TV', all_scatter_texts)
+        self.assertEqual(sc_fig.layout.xaxis.title.text, "Physical Stock on Hand (units)")
+        self.assertEqual(sc_fig.layout.yaxis.title.text, "Retail Selling Price (VND)")
+        self.assertIn("SKU:", sc_fig.data[0].hovertemplate)
+
+        # ROLE_SALES masking in EN uses ****** VND
+        res_sales_en = render_m1_kpis_and_table(self.services, role="ROLE_SALES", lang="en")
+        sales_en_txt = str(res_sales_en["kpi_cards"]) + str(res_sales_en["table_rows"])
+        self.assertNotIn("1.27B VND", sales_en_txt)
+        self.assertNotIn("941.4M VND", sales_en_txt)
+        self.assertIn("****** VND", sales_en_txt)
+
+    def test_m1_i18n_en_bilingual_search_and_canonical_filters(self):
+        """Kiểm tra gõ từ khóa tiếng Anh trong searchInput và lọc theo value gốc Category/Shelf."""
+        res_ac = render_m1_kpis_and_table(self.services, search="Air Conditioner", role="ROLE_OWNER", lang="en")
+        ac_txt = str(res_ac["table_rows"])
+        self.assertIn("ML-DK-FTKB25", ac_txt)
+        self.assertIn("Daikin Inverter AC 1 HP FTKB25WAVMV", ac_txt)
+        self.assertNotIn("TV-LG-55C3", ac_txt)
+
+        res_oled = render_m1_kpis_and_table(self.services, search="OLED TV", role="ROLE_OWNER", lang="en")
+        self.assertIn("TV-LG-55C3", str(res_oled["table_rows"]))
+
+        res_cat = render_m1_kpis_and_table(
+            self.services, category_filter="Điều hòa", shelf_filter="Kệ B1", role="ROLE_OWNER", lang="en"
+        )
+        cat_txt = str(res_cat["table_rows"])
+        self.assertIn("ML-PN-XPU12", cat_txt)
+        self.assertNotIn("TV-LG-55C3", cat_txt)
+
+    def test_m1_i18n_en_drawer_order_modal_and_dash_callbacks(self):
+        """Kiểm tra Drawer, Order Modal tiếng Anh và Dash callbacks on_m1_lang_sync / on_m1_refresh."""
+        import json
+        from src.app_dashboard import app, server
+        from src.dash_app.callbacks.m1_callbacks import (
+            build_m1_order_modal_body,
+            build_m1_static_i18n_updates,
+        )
+
+        drawer_en = build_m1_drawer_body("TV-SN-55X80K", self.services, role="ROLE_OWNER", lang="en")
+        self.assertEqual(drawer_en["product_name"], 'Sony 55" 4K Smart TV KD-55X80K')
+        self.assertIn("13.2M VND", drawer_en["unit_cost_text"])
+        self.assertIn("In Stock", str(drawer_en["serial_rows"]))
+
+        drawer_sales_en = build_m1_drawer_body("TV-SN-55X80K", self.services, role="ROLE_SALES", lang="en")
+        self.assertEqual(drawer_sales_en["total_capital_text"], "****** VND")
+        self.assertIn("****** VND", drawer_sales_en["unit_cost_text"])
+
+        modal_en = build_m1_order_modal_body("DH00030", self.services, role="ROLE_OWNER", lang="en")
+        modal_txt = str(modal_en["body"])
+        self.assertIn("Toshiba Top-Load Washer 8.5kg AW-K905DV", modal_txt)
+        self.assertIn("Customer:", modal_txt)
+        self.assertIn("Balance Due:", modal_txt)
+
+        static_en = build_m1_static_i18n_updates(self.services, lang="en")
+        self.assertEqual(static_en["th_product"], "PRODUCT & RACK LOCATION")
+
+        # Verify live Dash callback on_m1_lang_sync responds HTTP 200 with EN headers
+        client = server.test_client()
+        m1_lang_key = next(k for k in app.callback_map if "m1ThProduct.children" in k)
+        m1_lang_outputs = [
+            {"id": item.split(".")[0], "property": item.split(".")[1].split("@")[0]}
+            for item in m1_lang_key.strip(".").split("...")
+        ]
+        resp = client.post(
+            "/_dash-update-component",
+            data=json.dumps(
+                {
+                    "output": m1_lang_key,
+                    "outputs": m1_lang_outputs,
+                    "inputs": [{"id": "store-lang", "property": "data", "value": "en"}],
+                    "changedPropIds": ["store-lang.data"],
+                    "state": [],
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.data.decode("utf-8"))
+        res_json = resp.get_json()["response"]
+        self.assertEqual(res_json["m1ThProduct"]["children"], "PRODUCT & RACK LOCATION")
+        self.assertEqual(res_json["m1MatrixTitle"]["children"], "Inventory Health & Retail Value Matrix")
+
 
 if __name__ == "__main__":
     unittest.main()
