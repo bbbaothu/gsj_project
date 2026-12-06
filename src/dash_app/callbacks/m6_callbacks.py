@@ -2,13 +2,77 @@
 Callbacks Module 06 (Parity V2): Biểu đồ Thác nước Lợi nhuận, Tỷ lệ bán kèm 60%/70%,
 Tùy chỉnh Chính sách Thưởng & Xếp hạng trực tiếp (#1-#3), Duyệt chi hoa hồng & Xuất CSV.
 """
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 import dash
 from dash import ALL, Input, Output, State, dcc, html, no_update
 import plotly.graph_objects as go
 
 from src.dash_app.components.charts import apply_stock_sense_layout, empty_figure
 from src.dash_app.components.layout_shell import format_vnd_compact, format_vnd_full
+from src.dash_app.pages.m6_performance import get_m6_period_options, get_m6_sort_options
+from src.utils.i18n import (
+    DEFAULT_LANG,
+    normalize_lang,
+    t,
+    t_category,
+    t_employee_role,
+)
+
+
+def _rating_badge_for_rate(rate: float, lang: str) -> str:
+    if rate >= 70.0:
+        return t("m6.table.badge_excellent", lang)
+    if rate >= 60.0:
+        return t("m6.table.badge_good", lang)
+    if rate >= 50.0:
+        return t("m6.table.badge_push", lang)
+    return t("m6.table.badge_low", lang)
+
+
+def build_m6_static_i18n_updates(lang: str = DEFAULT_LANG) -> Tuple[Any, ...]:
+    """Trả về tuple giá trị i18n cho toàn bộ nhãn tĩnh & dropdown options của Module 06."""
+    norm_lang = normalize_lang(lang)
+    return (
+        # Header (4)
+        t("m6.header.title", norm_lang),
+        get_m6_period_options(norm_lang),
+        t("m6.header.branch_badge", norm_lang),
+        t("m6.header.btn_export_csv", norm_lang),
+        # 4 KPI Cards static labels (8)
+        t("m6.kpis.rev_title", norm_lang),
+        t("m6.kpis.rev_badge", norm_lang),
+        t("m6.kpis.profit_title", norm_lang),
+        t("m6.kpis.profit_badge", norm_lang),
+        t("m6.kpis.attach_title", norm_lang),
+        t("m6.kpis.attach_badge", norm_lang),
+        t("m6.kpis.rate_title", norm_lang),
+        t("m6.kpis.rate_foot", norm_lang),
+        # Charts & Category Table (11)
+        t("m6.charts.waterfall_title", norm_lang),
+        t("m6.charts.waterfall_sub", norm_lang),
+        t("m6.charts.waterfall_unit", norm_lang),
+        t("m6.charts.attach_title", norm_lang),
+        t("m6.charts.attach_sub", norm_lang),
+        t("m6.charts.attach_bench", norm_lang),
+        t("m6.charts.attach_target", norm_lang),
+        t("m6.table.col_cat", norm_lang),
+        t("m6.table.col_rate", norm_lang),
+        t("m6.table.col_sales", norm_lang),
+        t("m6.table.col_rating", norm_lang),
+        # Staff Policy Panel (12)
+        t("m6.staff.section_title", norm_lang),
+        t("m6.staff.btn_approve_all", norm_lang),
+        t("m6.staff.policy_panel_title", norm_lang),
+        t("m6.staff.policy_fund_lbl", norm_lang),
+        t("m6.staff.lbl_acc_rate", norm_lang),
+        t("m6.staff.lbl_srv_rate", norm_lang),
+        t("m6.staff.lbl_hot_bonus", norm_lang),
+        t("m6.staff.lbl_sort", norm_lang),
+        get_m6_sort_options(norm_lang),
+        t("m6.staff.btn_apply", norm_lang),
+        t("m6.staff.btn_reset", norm_lang),
+        t("m6.staff.sales_lock_note", norm_lang),
+    )
 
 
 def render_m6_workspace(
@@ -19,8 +83,11 @@ def render_m6_workspace(
     hot_bonus_per_case: float = 50_000.0,
     sort_by: str = "commission",
     role: str = "ROLE_OWNER",
+    lang: str = DEFAULT_LANG,
 ) -> Dict[str, Any]:
     """Dựng 4 KPI Cards, Waterfall Plotly, Tỷ lệ bán kèm, Chính sách thưởng động & Thẻ nhân sự."""
+    norm_lang = normalize_lang(lang)
+    masked_cur = t("common.masked_currency", norm_lang)
     perf_svc = services_or_svc["performance"] if isinstance(services_or_svc, dict) else services_or_svc
     kpis = perf_svc.get_performance_kpis(role=role)
     wf = perf_svc.get_profit_waterfall_data(role=role)
@@ -40,7 +107,7 @@ def render_m6_workspace(
 
     # 1. Waterfall Chart
     if role == "ROLE_SALES":
-        fig_waterfall = empty_figure("🔒 Đã ẩn dữ liệu Vốn gốc & Lãi gộp theo quyền Nhân viên bán hàng", height=280)
+        fig_waterfall = empty_figure(t("m6.charts.waterfall_masked", norm_lang), height=280, lang=norm_lang)
     else:
         y_vals = [
             float(wf["core_profit"] or 0.0),
@@ -49,19 +116,26 @@ def render_m6_workspace(
             -abs(float(wf["promo_discount_cost"] or 0.0)),
             float(wf["net_gross_profit"] or 0.0),
         ]
+        unit_sfx = t("m6.charts.wf_suffix", norm_lang)
         fig_waterfall = go.Figure(
             go.Waterfall(
-                name="Lãi gộp",
+                name=t("m6.charts.waterfall_trace", norm_lang),
                 orientation="v",
                 measure=["relative", "relative", "relative", "relative", "total"],
-                x=["Lãi Máy Chính", "Lãi Phụ Kiện", "Công Dịch Vụ", "Khuyến Mại", "TỔNG LÃI THỰC"],
+                x=[
+                    t("m6.charts.wf_core", norm_lang),
+                    t("m6.charts.wf_acc", norm_lang),
+                    t("m6.charts.wf_srv", norm_lang),
+                    t("m6.charts.wf_promo", norm_lang),
+                    t("m6.charts.wf_total", norm_lang),
+                ],
                 y=y_vals,
                 text=[
-                    f"+{y_vals[0]/1_000_000:.1f}tr",
-                    f"+{y_vals[1]/1_000_000:.1f}tr",
-                    f"+{y_vals[2]/1_000_000:.1f}tr",
-                    f"{y_vals[3]/1_000_000:.1f}tr",
-                    f"{y_vals[4]/1_000_000:.1f}tr",
+                    f"+{y_vals[0]/1_000_000:.1f}{unit_sfx}",
+                    f"+{y_vals[1]/1_000_000:.1f}{unit_sfx}",
+                    f"+{y_vals[2]/1_000_000:.1f}{unit_sfx}",
+                    f"{y_vals[3]/1_000_000:.1f}{unit_sfx}",
+                    f"{y_vals[4]/1_000_000:.1f}{unit_sfx}",
                 ],
                 textposition="outside",
                 increasing={"marker": {"color": "#059669"}},
@@ -70,14 +144,14 @@ def render_m6_workspace(
                 connector={"line": {"color": "#94A3B8", "dash": "dot", "width": 1.2}},
             )
         )
-        fig_waterfall.update_yaxes(title_text="VNĐ")
+        fig_waterfall.update_yaxes(title_text=t("m6.charts.wf_yaxis", norm_lang))
         apply_stock_sense_layout(fig_waterfall, height=280, margin=dict(l=46, r=16, t=28, b=36))
 
     # 2. Biểu đồ ngang Tỷ lệ bán kèm theo ngành hàng (đường chuẩn 60% & mục tiêu 70%)
     if df_cat.empty:
-        fig_attach = empty_figure("Chưa có dữ liệu tỷ lệ bán kèm", height=190)
+        fig_attach = empty_figure(t("m6.charts.attach_empty", norm_lang), height=190, lang=norm_lang)
     else:
-        cats = df_cat["category"].tolist()
+        cats = [t_category(c, lang=norm_lang, short=True) for c in df_cat["category"].tolist()]
         rates = [float(r) for r in df_cat["attach_rate_pct"].tolist()]
         colors = ["#2563EB" if r >= 70 else ("#F59E0B" if r >= 60 else "#E11D48") for r in rates]
         fig_attach = go.Figure()
@@ -100,16 +174,29 @@ def render_m6_workspace(
     for _, row in df_cat.iterrows():
         rate = float(row["attach_rate_pct"])
         bar_color = "bg-blue-600" if rate >= 70 else ("bg-amber-500" if rate >= 60 else "bg-rose-600")
-        sales_txt = format_vnd_compact(row["attached_sales"], "ROLE_OWNER")
-        prof_txt = "****** đ" if role == "ROLE_SALES" else f"Lãi: {format_vnd_compact(row['attached_profit'], role)}"
+        sales_txt = format_vnd_compact(row["attached_sales"], "ROLE_OWNER", lang=norm_lang)
+        prof_txt = (
+            masked_cur
+            if role == "ROLE_SALES"
+            else t("m6.table.profit_lbl", norm_lang, val=format_vnd_compact(row["attached_profit"], role, lang=norm_lang))
+        )
+        disp_cat = t_category(row["category"], lang=norm_lang, short=True)
         cat_rows.append(
             html.Tr(
                 className="hover:bg-slate-50/80 transition",
                 children=[
                     html.Td(
                         [
-                            html.Div(row["category"], className="font-semibold text-slate-900"),
-                            html.Div(f"{int(row['attached_orders'])} / {int(row['core_orders'])} đơn kèm", className="text-[11px] text-slate-400 mt-0.5"),
+                            html.Div(disp_cat, className="font-semibold text-slate-900"),
+                            html.Div(
+                                t(
+                                    "m6.table.orders_meta",
+                                    norm_lang,
+                                    att=int(row["attached_orders"]),
+                                    core=int(row["core_orders"]),
+                                ),
+                                className="text-[11px] text-slate-400 mt-0.5",
+                            ),
                         ],
                         className="py-2.5 pr-2",
                     ),
@@ -118,7 +205,12 @@ def render_m6_workspace(
                             html.Div(
                                 [
                                     html.Span(f"{rate:.1f}%", className="font-bold text-slate-800 font-code"),
-                                    html.Span("Đạt mục tiêu" if rate >= 70 else "Dưới 70%", className="text-[11px] text-slate-500"),
+                                    html.Span(
+                                        t("m6.table.target_met", norm_lang)
+                                        if rate >= 70
+                                        else t("m6.table.target_below", norm_lang),
+                                        className="text-[11px] text-slate-500",
+                                    ),
                                 ],
                                 className="flex items-center justify-between text-[11px] mb-1",
                             ),
@@ -137,7 +229,10 @@ def render_m6_workspace(
                         className="py-2.5 px-2 text-right",
                     ),
                     html.Td(
-                        html.Span(row["rating_badge"], className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap"),
+                        html.Span(
+                            _rating_badge_for_rate(rate, norm_lang),
+                            className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap",
+                        ),
                         className="py-2.5 pl-2 text-right",
                     ),
                 ],
@@ -151,7 +246,7 @@ def render_m6_workspace(
     for idx, s in enumerate(dyn["staff"], start=1):
         emp_code = s["employee_code"]
         is_approved = status_by_emp.get(emp_code, s["status"]) == "APPROVED"
-        comm_txt = "****** đ" if is_sales else format_vnd_full(s["dynamic_commission"], role)
+        comm_txt = masked_cur if is_sales else format_vnd_full(s["dynamic_commission"], role, lang=norm_lang)
         card_cls = (
             "p-4 rounded-xl border-2 border-amber-300/80 bg-amber-50/20 flex flex-col justify-between gap-3"
             if idx == 1
@@ -171,7 +266,9 @@ def render_m6_workspace(
                                 className="flex items-center",
                             ),
                             html.Span(
-                                "✓ Đã duyệt" if is_approved else "Chờ duyệt",
+                                t("m6.staff.status_approved", norm_lang)
+                                if is_approved
+                                else t("m6.staff.status_pending", norm_lang),
                                 className=f"px-2 py-0.5 rounded text-[10px] font-bold {'bg-emerald-100 text-emerald-800' if is_approved else 'bg-amber-100 text-amber-800'}",
                             ),
                         ],
@@ -179,9 +276,15 @@ def render_m6_workspace(
                     ),
                     html.Div(
                         [
-                            html.Div(s["title"], className="text-slate-500"),
+                            html.Div(t_employee_role(s["title"], lang=norm_lang), className="text-slate-500"),
                             html.Div(
-                                f"Phụ kiện: {format_vnd_compact(s['accessory_sales'], 'ROLE_OWNER')} · Dịch vụ: {format_vnd_compact(s['service_sales'], 'ROLE_OWNER')} · {s['estimated_cases']} ca",
+                                t(
+                                    "m6.staff.card_meta",
+                                    norm_lang,
+                                    acc=format_vnd_compact(s["accessory_sales"], "ROLE_OWNER", lang=norm_lang),
+                                    srv=format_vnd_compact(s["service_sales"], "ROLE_OWNER", lang=norm_lang),
+                                    cases=s["estimated_cases"],
+                                ),
                                 className="text-[11px] text-slate-600 mt-1 tabular-nums",
                             ),
                         ]
@@ -190,12 +293,18 @@ def render_m6_workspace(
                         [
                             html.Div(
                                 [
-                                    html.Span("Hoa hồng:", className="text-slate-400 mr-1"),
+                                    html.Span(t("m6.staff.comm_lbl", norm_lang), className="text-slate-400 mr-1"),
                                     html.Strong(comm_txt, className="font-code text-sm text-emerald-700 cost-val"),
                                 ]
                             ),
                             html.Button(
-                                "Đã chi ✓" if is_approved else ("🔒 Quản lý" if is_sales else "✓ Duyệt chi"),
+                                t("m6.staff.btn_paid", norm_lang)
+                                if is_approved
+                                else (
+                                    t("m6.staff.btn_owner_only", norm_lang)
+                                    if is_sales
+                                    else t("m6.staff.btn_approve_one", norm_lang)
+                                ),
                                 id={"type": "m6-approve-emp", "emp": emp_code},
                                 n_clicks=0,
                                 disabled=is_approved or is_sales,
@@ -212,34 +321,39 @@ def render_m6_workspace(
             )
         )
 
-    profit_str = "****** đ" if is_sales else f"+{format_vnd_full(kpis['net_gross_profit'], role)}"
-    cap_str = "****** đ" if is_sales else format_vnd_full(kpis["recovered_capital"], role)
+    profit_str = masked_cur if is_sales else f"+{format_vnd_full(kpis['net_gross_profit'], role, lang=norm_lang)}"
+    cap_str = masked_cur if is_sales else format_vnd_full(kpis["recovered_capital"], role, lang=norm_lang)
     margin_str = "**%" if is_sales else f"{kpis['gross_margin_pct']:.1f}%"
     share_str = "**%" if is_sales else f"{kpis['attached_profit_share_pct']:.1f}%"
-    fund_badge_str = "QUỸ CHI: ****** đ" if is_sales else f"QUỸ CHI: {dyn['display_total_fund']}"
-    bonus_disp_str = dyn["display_total_fund"]
-    policy_summary = (
-        f"Chính sách hiện hành: Phụ kiện {dyn['acc_rate_pct']:.0f}% + Dịch vụ {dyn['srv_rate_pct']:.0f}% "
-        f"+ Thưởng nóng {int(dyn['hot_bonus_per_case'] // 1000)}k/ca · Duyệt chi chỉ dành cho Chủ cửa hàng"
+    bonus_disp_str = masked_cur if is_sales else format_vnd_full(total_fund_val, role, lang=norm_lang)
+    fund_badge_str = t("m6.staff.fund_badge", norm_lang, val=bonus_disp_str)
+    policy_summary = t(
+        "m6.staff.policy_summary",
+        norm_lang,
+        acc=f"{dyn['acc_rate_pct']:.0f}",
+        srv=f"{dyn['srv_rate_pct']:.0f}",
+        hot=int(dyn["hot_bonus_per_case"] // 1000),
     )
 
     total_core = int(df_cat["core_orders"].sum()) if not df_cat.empty else 0
     total_att = int(df_cat["attached_orders"].sum()) if not df_cat.empty else 0
 
     return {
-        "header_badge": f"{kpis['invoice_count']} hóa đơn thực tế",
-        "kpi_rev": format_vnd_full(kpis["total_revenue"], "ROLE_OWNER"),
-        "kpi_rev_sub": f"Vốn gốc quay về két: {cap_str} ({kpis['invoice_count']} hóa đơn)",
+        "header_badge": t("m6.header.invoice_badge", norm_lang, count=kpis["invoice_count"]),
+        "kpi_rev": format_vnd_full(kpis["total_revenue"], "ROLE_OWNER", lang=norm_lang),
+        "kpi_rev_sub": t("m6.kpis.rev_sub", norm_lang, cap=cap_str, count=kpis["invoice_count"]),
         "kpi_profit": profit_str,
-        "kpi_profit_sub": f"Biên lãi gộp tổng: {margin_str} · Lãi ròng thực tế",
-        "kpi_attach_rev": format_vnd_full(kpis["attached_sales"], "ROLE_OWNER"),
-        "kpi_attach_sub": f"Đóng góp {share_str} tổng lợi nhuận gộp từ Phụ kiện & Công thợ",
+        "kpi_profit_sub": t("m6.kpis.profit_sub", norm_lang, margin=margin_str),
+        "kpi_attach_rev": format_vnd_full(kpis["attached_sales"], "ROLE_OWNER", lang=norm_lang),
+        "kpi_attach_sub": t("m6.kpis.attach_sub", norm_lang, share=share_str),
         "kpi_attach_rate": f"{kpis['overall_attach_rate_pct']:.1f}%",
-        "kpi_attach_orders": f"({total_att} / {total_core} hóa đơn)",
-        "kpi_target_badge": "Vượt chuẩn 60%" if kpis["overall_attach_rate_pct"] >= 60 else "Dưới chuẩn 60%",
-        "insight_text": (
-            f"Nhận định nổi bật: Phụ kiện & Công thợ đóng góp tới {share_str} LỢI NHUẬN GỘP toàn cửa hàng! Đẩy mạnh bán kèm nhóm Tủ lạnh & Máy giặt."
+        "kpi_attach_orders": t("m6.kpis.rate_orders", norm_lang, att=total_att, core=total_core),
+        "kpi_target_badge": (
+            t("m6.kpis.rate_badge_above", norm_lang)
+            if kpis["overall_attach_rate_pct"] >= 60
+            else t("m6.kpis.rate_badge_below", norm_lang)
         ),
+        "insight_text": t("m6.charts.insight_text", norm_lang, share=share_str),
         "fig_waterfall": fig_waterfall,
         "fig_attach": fig_attach,
         "category_rows": cat_rows,
@@ -263,14 +377,57 @@ def submit_m6_approve_commission(
     perf_svc: Any,
     employee_code: str,
     role: str = "ROLE_OWNER",
+    lang: str = DEFAULT_LANG,
 ) -> Dict[str, Any]:
     """Phê duyệt chi hoa hồng nhân sự qua PerformanceService."""
-    return perf_svc.approve_commission(employee_code=employee_code, role=role)
+    return perf_svc.approve_commission(employee_code=employee_code, role=role, lang=lang)
 
 
 def register_m6_callbacks(app: Any, services: Dict[str, Any]) -> None:
     """Đăng ký callbacks tương tác cho Module 06 (Parity V2)."""
     perf_svc = services["performance"]
+
+    @app.callback(
+        Output("m6HeaderTitle", "children"),
+        Output("m6PeriodSelect", "options"),
+        Output("m6BranchBadge", "children"),
+        Output("m6ExportCsvBtn", "children"),
+        Output("m6Kpi1Title", "children"),
+        Output("m6Kpi1Badge", "children"),
+        Output("m6Kpi2Title", "children"),
+        Output("m6Kpi2Badge", "children"),
+        Output("m6Kpi3Title", "children"),
+        Output("m6Kpi3Badge", "children"),
+        Output("m6Kpi4Title", "children"),
+        Output("m6Kpi4Foot", "children"),
+        Output("m6WaterfallTitle", "children"),
+        Output("m6WaterfallSub", "children"),
+        Output("m6WaterfallUnit", "children"),
+        Output("m6AttachTitle", "children"),
+        Output("m6AttachSub", "children"),
+        Output("m6AttachBenchBadge", "children"),
+        Output("m6AttachTargetBadge", "children"),
+        Output("m6ThCat", "children"),
+        Output("m6ThRate", "children"),
+        Output("m6ThSales", "children"),
+        Output("m6ThRating", "children"),
+        Output("m6StaffSectionTitle", "children"),
+        Output("m6ApproveAllBonusBtn", "children"),
+        Output("m6PolicyPanelTitle", "children"),
+        Output("m6PolicyFundLbl", "children"),
+        Output("m6LblAccRate", "children"),
+        Output("m6LblSrvRate", "children"),
+        Output("m6LblHotBonus", "children"),
+        Output("m6LblSort", "children"),
+        Output("m6PolicySortSelect", "options"),
+        Output("btn-m6-apply-policy", "children"),
+        Output("btn-m6-reset-policy", "children"),
+        Output("m6PolicySalesLockNote", "children"),
+        Input("store-lang", "data"),
+        prevent_initial_call=False,
+    )
+    def on_m6_lang_sync(lang):
+        return build_m6_static_i18n_updates(lang or DEFAULT_LANG)
 
     @app.callback(
         Output("store-m6-policy", "data"),
@@ -334,8 +491,9 @@ def register_m6_callbacks(app: Any, services: Dict[str, Any]) -> None:
         Input("store-m6-policy", "data"),
         Input("store-m6-refresh", "data"),
         Input("store-role", "data"),
+        Input("store-lang", "data"),
     )
-    def sync_m6_workspace(period, policy_data, _ref, role):
+    def sync_m6_workspace(period, policy_data, _ref, role, lang):
         pol = policy_data or {}
         res = render_m6_workspace(
             perf_svc,
@@ -345,6 +503,7 @@ def register_m6_callbacks(app: Any, services: Dict[str, Any]) -> None:
             hot_bonus_per_case=float(pol.get("hot_bonus_per_case", 50_000.0)),
             sort_by=pol.get("sort_by", "commission"),
             role=role or "ROLE_OWNER",
+            lang=lang or DEFAULT_LANG,
         )
         dis = res["policy_controls_disabled"]
         return (
@@ -383,9 +542,11 @@ def register_m6_callbacks(app: Any, services: Dict[str, Any]) -> None:
         Input("m6ApproveAllBonusBtn", "n_clicks"),
         State("store-role", "data"),
         State("store-m6-refresh", "data"),
+        State("store-lang", "data"),
         prevent_initial_call=True,
     )
-    def approve_commission_cb(emp_clicks, all_clicks, role, cur_ref):
+    def approve_commission_cb(emp_clicks, all_clicks, role, cur_ref, lang):
+        norm_lang = normalize_lang(lang or DEFAULT_LANG)
         ctx = dash.callback_context
         if not ctx.triggered:
             return no_update, no_update
@@ -397,18 +558,34 @@ def register_m6_callbacks(app: Any, services: Dict[str, Any]) -> None:
             staff_list = perf_svc.get_staff_commission_list(role="ROLE_OWNER")
             pending = [s for s in staff_list if s["status"] != "APPROVED"]
             if not pending:
-                return no_update, {"open": True, "message": "Tất cả nhân sự đã được duyệt chi hoa hồng.", "kind": "success"}
+                return no_update, {
+                    "open": True,
+                    "message": t("m6.service.toast_all_approved", norm_lang),
+                    "kind": "success",
+                }
             for s in pending:
-                res = submit_m6_approve_commission(perf_svc, s["employee_code"], role=eff_role)
+                res = submit_m6_approve_commission(perf_svc, s["employee_code"], role=eff_role, lang=norm_lang)
                 if not res.get("success"):
-                    return no_update, {"open": True, "message": res.get("error", "Không đủ quyền duyệt hoa hồng"), "kind": "error"}
-            return (cur_ref or 0) + 1, {"open": True, "message": f"Đã duyệt chi hoa hồng cho {len(pending)} nhân sự!", "kind": "success"}
+                    return no_update, {
+                        "open": True,
+                        "message": res.get("error", t("m6.service.toast_no_perm", norm_lang)),
+                        "kind": "error",
+                    }
+            return (cur_ref or 0) + 1, {
+                "open": True,
+                "message": t("m6.service.toast_batch_ok", norm_lang, count=len(pending)),
+                "kind": "success",
+            }
 
         if isinstance(tid, dict) and tid.get("type") == "m6-approve-emp" and any(emp_clicks or []):
-            res = submit_m6_approve_commission(perf_svc, tid["emp"], role=eff_role)
+            res = submit_m6_approve_commission(perf_svc, tid["emp"], role=eff_role, lang=norm_lang)
             if res.get("success"):
                 return (cur_ref or 0) + 1, {"open": True, "message": res["message"], "kind": "success"}
-            return no_update, {"open": True, "message": res.get("error", "Không thể duyệt chi hoa hồng"), "kind": "error"}
+            return no_update, {
+                "open": True,
+                "message": res.get("error", t("m6.service.toast_err", norm_lang)),
+                "kind": "error",
+            }
         return no_update, no_update
 
     @app.callback(

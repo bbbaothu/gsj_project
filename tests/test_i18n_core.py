@@ -218,12 +218,12 @@ class TestI18nCore(unittest.TestCase):
         self.assertIn("****** VND", txt_sales)
 
     def test_url_precedence_and_tab_preservation(self):
-        # URL query param > localStorage > default 'vi'
+        # URL query param > localStorage > default 'en' (first open)
         self.assertEqual(resolve_lang_precedence("?tab=m3&lang=vi", "en"), "vi")
         self.assertEqual(resolve_lang_precedence("?tab=m3&lang=en", "vi"), "en")
-        self.assertEqual(resolve_lang_precedence("?tab=m3", "en"), "en")
-        self.assertEqual(resolve_lang_precedence("", None), "vi")
-        self.assertEqual(resolve_lang_precedence("?lang=fr", None), "vi")
+        self.assertEqual(resolve_lang_precedence("?tab=m3", "vi"), "vi")
+        self.assertEqual(resolve_lang_precedence("", None), "en")
+        self.assertEqual(resolve_lang_precedence("?lang=fr", None), "en")
 
         # Merging ?lang=en preserves existing ?tab=m3 and unknown params
         merged = merge_query_params("?tab=m3&foo=bar", lang="en")
@@ -234,18 +234,18 @@ class TestI18nCore(unittest.TestCase):
         tab, lang = resolve_url_sync("?tab=m5&lang=en", "vi")
         self.assertEqual((tab, lang), ("m5", "en"))
 
-        # Streamlit shell state precedence & iframe src parity
+        # Streamlit shell state precedence & iframe src parity (defaults to 'en' on first open)
         sess1 = {}
         lang1, src1 = resolve_streamlit_shell_state({}, sess1)
-        self.assertEqual(lang1, "vi")
+        self.assertEqual(lang1, "en")
         self.assertEqual(src1, "./dash-app")
-        self.assertEqual(sess1["lang"], "vi")
+        self.assertEqual(sess1["lang"], "en")
 
-        sess2 = {"lang": "en"}
+        sess2 = {"lang": "vi"}
         lang2, src2 = resolve_streamlit_shell_state({"tab": "m4"}, sess2)
-        self.assertEqual(lang2, "en")
+        self.assertEqual(lang2, "vi")
         self.assertIn("tab=m4", src2)
-        self.assertIn("lang=en", src2)
+        self.assertIn("lang=vi", src2)
 
         # URL param overrides session_state
         sess3 = {"lang": "en"}
@@ -358,11 +358,11 @@ class TestI18nCore(unittest.TestCase):
         self.assertEqual(shell_res["nav-label-m1"]["children"], "Inventory Overview")
         self.assertEqual(shell_res["topbarStoreName"]["children"], "Anh Tam Electronics")
 
-        # Global singleton layout default store-lang stays 'vi'
+        # Global singleton layout default store-lang stays 'en'
         layout_json = client.get("/_dash-layout").get_json()
         layout_str = json.dumps(layout_json, ensure_ascii=False)
         self.assertIn('"id": "store-lang"', layout_str)
-        self.assertIn('"data": "vi"', layout_str)
+        self.assertIn('"data": "en"', layout_str)
 
 
 if __name__ == "__main__":

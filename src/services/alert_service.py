@@ -307,26 +307,29 @@ class AlertService(BaseService):
         reason: str,
         role: str = "ROLE_OWNER",
         ref_date: str = DEFAULT_REF_DATE,
+        lang: str = "vi",
     ) -> Dict[str, Any]:
         """FR-ACT-04 & ERR_ACT_003: Tạm hoãn cảnh báo 7/14/30 ngày và ghi nhật ký DB."""
+        from src.utils.i18n import t
+
         if role not in ("ROLE_OWNER", "ROLE_WH_MGR"):
             return {
                 "success": False,
                 "error_code": "ERR_UNAUTHORIZED",
-                "error": "Nhân viên bán hàng không có quyền tạm hoãn cảnh báo kho.",
+                "error": t("m2.service.err_unauthorized", lang),
             }
         clean_reason = (reason or "").strip()
         if len(clean_reason) < 10:
             return {
                 "success": False,
                 "error_code": "ERR_ACT_003",
-                "error": "Vui lòng nhập lý do tạm hoãn tối thiểu 10 ký tự.",
+                "error": t("m2.service.err_reason_short", lang),
             }
         if snooze_days not in (7, 14, 30):
             return {
                 "success": False,
                 "error_code": "ERR_INVALID_DAYS",
-                "error": "Thời hạn tạm hoãn chỉ hỗ trợ 7, 14 hoặc 30 ngày.",
+                "error": t("m2.service.err_invalid_days", lang),
             }
 
         snooze_until = (datetime.date.fromisoformat(ref_date) + datetime.timedelta(days=snooze_days)).isoformat()
@@ -334,7 +337,11 @@ class AlertService(BaseService):
         try:
             exists = conn.execute("SELECT 1 FROM DIM_PRODUCTS WHERE product_code = ?;", (product_code,)).fetchone()
             if not exists:
-                return {"success": False, "error_code": "ERR_NOT_FOUND", "error": f"Không tìm thấy SKU {product_code}"}
+                return {
+                    "success": False,
+                    "error_code": "ERR_NOT_FOUND",
+                    "error": t("m2.service.err_not_found", lang, product_code=product_code),
+                }
             conn.execute("UPDATE SYS_ALERT_SNOOZE_LOG SET is_active = 0 WHERE product_code = ?;", (product_code,))
             conn.execute(
                 """
@@ -351,5 +358,5 @@ class AlertService(BaseService):
             "success": True,
             "product_code": product_code,
             "snooze_until": snooze_until,
-            "message": f"Đã tạm hoãn cảnh báo {product_code} đến ngày {snooze_until}.",
+            "message": t("m2.service.snoozed_ok", lang, product_code=product_code, snooze_until=snooze_until),
         }

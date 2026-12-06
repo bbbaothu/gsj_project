@@ -186,6 +186,108 @@ class TestDashM4Replenishment(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_m4_i18n_en_panel_vertical_kpi_and_bilingual_search(self):
+        """Phase 4 i18n: EN panel labels, vertical KPI stack classes, and EN product/supplier search."""
+        from src.dash_app.pages.m4_replenishment import build_m4_panel
+        from src.dash_app.callbacks.m4_callbacks import compute_m4_items_state, render_m4_workspace
+
+        panel_en = build_m4_panel(is_active=True, lang="en")
+        txt_en = " ".join(_collect_text(panel_en))
+        for expected in (
+            "Replenishment & PO Budget Balancing",
+            "Next 14 Days",
+            "Next 30 Days",
+            "Budget Cap:",
+            "SKUs TO REPLENISH",
+            "SUGGESTED ORDER QTY",
+            "EST. PROCUREMENT BUDGET",
+            "SUPPLIER PERKS & SAVINGS",
+            "SKU Replenishment Quantity Planner",
+            "PRODUCT & SUPPLIER",
+            "Grouped POs by Supplier",
+            "Confirm Approval & Issue Purchase Orders",
+            "Purchase Order Progress Tracker",
+        ):
+            self.assertIn(expected, txt_en, f"Missing EN label '{expected}' in M4 panel")
+
+        panel_repr = str(panel_en)
+        self.assertIn("kpi-header-row", panel_repr)
+        self.assertIn("kpi-value-row", panel_repr)
+        self.assertIn("flex-col items-start", panel_repr)
+
+        svc = ReplenishmentService(DB_PATH)
+        # Bilingual search with EN keywords ("Air Conditioner", "Casper Vietnam JSC")
+        res_ac = compute_m4_items_state(svc, cycle_days=14, show_adequate=True, search_text="Air Conditioner")
+        self.assertGreater(len(res_ac["visible_items"]), 0)
+        res_vendor = compute_m4_items_state(svc, cycle_days=14, show_adequate=True, search_text="Casper Vietnam JSC")
+        self.assertGreater(len(res_vendor["visible_items"]), 0)
+        self.assertTrue(all(it["brand"] == "Casper" for it in res_vendor["visible_items"]))
+
+        # EN workspace rendering + ROLE_SALES masking in EN
+        ws_en = render_m4_workspace(svc, cycle_days=14, budget_cap=250_000_000.0, role="ROLE_OWNER", lang="en")
+        self.assertIn("SUGGESTED POs", ws_en["header_order_badge"])
+        self.assertIn("VND", ws_en["kpi_total_cost"])
+        self.assertIn("Reorder Suggested", str(ws_en["table_rows"]))
+        self.assertIn("View Supplier PO Sheet", str(ws_en["supplier_cards"]))
+        self.assertIn("TOTAL ESTIMATE", str(ws_en["approve_modal_body"]))
+
+        ws_sales_en = render_m4_workspace(svc, cycle_days=14, budget_cap=250_000_000.0, role="ROLE_SALES", lang="en")
+        self.assertEqual(ws_sales_en["kpi_total_cost"], "****** VND")
+        self.assertEqual(ws_sales_en["kpi_budget_badge"], "Restricted")
+        self.assertIn("Owner Required", ws_sales_en["approve_btn_text"])
+
+    def test_m4_i18n_en_service_messages_and_live_lang_sync_callback(self):
+        """Phase 4 i18n: EN error/success PO messages and live Dash callback on_m4_lang_sync."""
+        from src.dash_app.callbacks.m4_callbacks import (
+            build_m4_static_i18n_updates,
+            compute_m4_items_state,
+            submit_m4_purchase_orders,
+        )
+        from src.app_dashboard import create_dash_app
+
+        svc = ReplenishmentService(DB_PATH)
+        state = compute_m4_items_state(svc, cycle_days=14, budget_cap=250_000_000.0, role="ROLE_OWNER")
+
+        res_sales_en = submit_m4_purchase_orders(svc, state["items"], role="ROLE_SALES", lang="en")
+        self.assertFalse(res_sales_en["success"])
+        self.assertEqual(res_sales_en["error_code"], "ERR_UNAUTHORIZED")
+        self.assertIn("Sales staff are not authorized", res_sales_en["error"])
+
+        res_empty_en = submit_m4_purchase_orders(svc, [], role="ROLE_OWNER", lang="en")
+        self.assertFalse(res_empty_en["success"])
+        self.assertEqual(res_empty_en["error_code"], "ERR_EMPTY_PO")
+        self.assertIn("No SKUs", res_empty_en["error"])
+
+        updates_en = build_m4_static_i18n_updates("en")
+        self.assertEqual(updates_en[0], "Replenishment & PO Budget Balancing")
+
+        dash_app = create_dash_app()
+        target_key = None
+        target_meta = None
+        for cb_key, meta in dash_app.callback_map.items():
+            if "m4HeaderTitle.children" in cb_key:
+                target_key = cb_key
+                target_meta = meta
+                break
+        self.assertIsNotNone(target_key, "Callback updating m4HeaderTitle.children must be registered")
+
+        payload = {
+            "output": target_key,
+            "outputs": [
+                {"id": o.component_id, "property": o.component_property.split("@")[0]}
+                for o in target_meta["output"]
+            ],
+            "inputs": [{"id": "store-lang", "property": "data", "value": "en"}],
+            "changedPropIds": ["store-lang.data"],
+        }
+        client = dash_app.server.test_client()
+        resp = client.post("/_dash-update-component", json=payload)
+        self.assertEqual(resp.status_code, 200)
+        resp_map = resp.get_json().get("response", {})
+        self.assertEqual(resp_map["m4HeaderTitle"]["children"], "Replenishment & PO Budget Balancing")
+        self.assertEqual(resp_map["m4ThProduct"]["children"], "PRODUCT & SUPPLIER")
+        self.assertEqual(resp_map["m4SearchInput"]["placeholder"], "Search product name, SKU...")
+
 
 if __name__ == "__main__":
     unittest.main()

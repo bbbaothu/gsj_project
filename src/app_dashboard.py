@@ -17,6 +17,7 @@ from dash import Dash, Input, Output, State, dcc, no_update
 
 from src.dash_app.components.layout_shell import MODULE_KEYS, build_app_shell
 from src.utils.i18n import (
+    APP_DEFAULT_LANG,
     DEFAULT_LANG,
     SUPPORTED_LANGS,
     merge_query_params,
@@ -47,7 +48,7 @@ from src.services.replenishment_service import ReplenishmentService
 DB_PATH = str(PROJECT_ROOT / "data" / "retail_dienmay.db")
 
 PROTOTYPE_INDEX_STRING = """<!DOCTYPE html>
-<html class="h-full bg-[#F1F5F9]" lang="vi">
+<html class="h-full bg-[#F1F5F9]" lang="en">
 <head>
   {%metas%}
   <meta charset="utf-8"/>
@@ -268,7 +269,7 @@ def resolve_streamlit_shell_state(query_params: Any, session_state: Any) -> Tupl
     elif isinstance(sess_lang_raw, str) and sess_lang_raw.strip().lower() in SUPPORTED_LANGS:
         resolved_lang = sess_lang_raw.strip().lower()
     else:
-        resolved_lang = DEFAULT_LANG
+        resolved_lang = APP_DEFAULT_LANG
 
     if session_state is not None:
         try:
@@ -279,13 +280,13 @@ def resolve_streamlit_shell_state(query_params: Any, session_state: Any) -> Tupl
     qp_tab = _extract_qp_value(query_params, "tab")
     valid_tab = qp_tab if qp_tab in MODULE_KEYS else None
 
-    if valid_tab is None and resolved_lang == DEFAULT_LANG and not has_explicit_qp_lang:
+    if valid_tab is None and resolved_lang == APP_DEFAULT_LANG and not has_explicit_qp_lang:
         return resolved_lang, "./dash-app"
 
     qs = merge_query_params(
         "",
         tab=valid_tab,
-        lang=resolved_lang if (resolved_lang != DEFAULT_LANG or has_explicit_qp_lang) else None,
+        lang=resolved_lang if (resolved_lang != APP_DEFAULT_LANG or has_explicit_qp_lang) else None,
     )
     return resolved_lang, f"./dash-app{qs}"
 
@@ -294,28 +295,29 @@ def create_dash_app(db_path: str = DB_PATH) -> Dash:
     """Khởi tạo và lắp ghép hoàn chỉnh Plotly Dash Application 6 Modules."""
     services = init_services(db_path)
     assets_dir = str(Path(__file__).resolve().parent / "assets")
+    init_lang = APP_DEFAULT_LANG
 
     dash_app = StockSenseDash(
         __name__,
         suppress_callback_exceptions=True,
         assets_folder=assets_dir,
-        title="Stock Sense · Điện Máy Anh Tâm (Master 6-Module Dashboard)",
+        title=t("meta.page_title", init_lang),
     )
     dash_app.index_string = PROTOTYPE_INDEX_STRING
 
     page_panels = {
-        "m1": build_m1_panel(services, active=True, role="ROLE_OWNER"),
-        "m2": build_m2_panel(services, active=False, role="ROLE_OWNER"),
-        "m3": build_m3_panel(services, active=False, role="ROLE_OWNER"),
-        "m4": build_m4_panel(is_active=False),
-        "m5": build_m5_panel(is_active=False),
-        "m6": build_m6_panel(is_active=False),
+        "m1": build_m1_panel(services, active=True, role="ROLE_OWNER", lang=init_lang),
+        "m2": build_m2_panel(services, active=False, role="ROLE_OWNER", lang=init_lang),
+        "m3": build_m3_panel(services, active=False, role="ROLE_OWNER", lang=init_lang),
+        "m4": build_m4_panel(is_active=False, lang=init_lang),
+        "m5": build_m5_panel(is_active=False, lang=init_lang),
+        "m6": build_m6_panel(is_active=False, lang=init_lang),
     }
     extra_overlays = [
         dcc.Location(id="url", refresh=False),
-        build_m1_detail_drawer(),
-        build_m2_modals_and_drawer(),
-        build_m3_modals(),
+        build_m1_detail_drawer(lang=init_lang),
+        build_m2_modals_and_drawer(lang=init_lang),
+        build_m3_modals(lang=init_lang),
     ]
 
     dash_app.layout = build_app_shell(
@@ -324,6 +326,7 @@ def create_dash_app(db_path: str = DB_PATH) -> Dash:
         role="ROLE_OWNER",
         page_panels=page_panels,
         extra_overlays=extra_overlays,
+        lang=init_lang,
     )
 
     # Đăng ký callbacks toàn cục + 6 Modules

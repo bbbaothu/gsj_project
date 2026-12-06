@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from src.services.base_service import BaseService
+from src.utils.i18n import DEFAULT_LANG, matches_product_search, normalize_lang, t, t_product_name
 
 
 class CrmService(BaseService):
@@ -197,12 +198,20 @@ class CrmService(BaseService):
         if priority_filter != "Tất cả":
             df = df[df["priority_tier"] == priority_filter]
         if search:
-            kw = search.lower()
-            df = df[
-                df["customer_name"].str.lower().str.contains(kw)
-                | df["phone"].str.contains(kw)
-                | df["product_name"].str.lower().str.contains(kw)
-            ]
+            mask = df.apply(
+                lambda row: matches_product_search(
+                    search,
+                    sku=str(row["product_code"]),
+                    name_vi=str(row["product_name"]),
+                    extra_texts=[
+                        str(row["customer_name"] or ""),
+                        str(row["phone"] or ""),
+                        str(row["serial_number"] or ""),
+                    ],
+                ),
+                axis=1,
+            )
+            df = df[mask]
 
         df = df.sort_values(by=["priority_score", "days_since_buy"], ascending=[False, False]).reset_index(drop=True)
         return df
@@ -290,38 +299,49 @@ class CrmService(BaseService):
         return res
 
     def generate_personalized_script(
-        self, customer_code: str, product_code: str, trigger_type: str
+        self,
+        customer_code: str,
+        product_code: str,
+        trigger_type: str,
+        lang: str = DEFAULT_LANG,
     ) -> Dict[str, str]:
         """FR-CRM-03: Sinh kịch bản thoại AI và tin nhắn Zalo ZNS cá nhân hóa."""
+        norm_lang = normalize_lang(lang)
         conn = self._get_connection()
         cust = conn.execute("SELECT customer_name FROM DIM_CUSTOMERS WHERE customer_code = ?;", (customer_code,)).fetchone()
         prod = conn.execute("SELECT product_name FROM DIM_PRODUCTS WHERE product_code = ?;", (product_code,)).fetchone()
         conn.close()
 
         c_name = cust["customer_name"] if cust else customer_code
-        p_name = prod["product_name"] if prod else product_code
+        raw_p_name = prod["product_name"] if prod else product_code
+        p_name = t_product_name(product_code, raw_p_name, lang=norm_lang)
 
         if trigger_type == "CARE_MAINT_AC":
-            offer = "gói vệ sinh xịt rửa dàn lạnh, kiểm tra gas miễn phí công kiểm tra chỉ 150.000 đ/máy cho khách quen"
-            service_default = f"Bảo dưỡng xịt rửa {p_name[:28]}"
+            offer = t("m5.script.offer_ac", norm_lang)
+            service_default = t("m5.script.svc_ac", norm_lang, product=p_name[:28])
         elif trigger_type == "CARE_ACCESSORY":
-            offer = "gói lắp thêm phụ kiện Giá treo / Vật tư chính hãng được giảm 20% công thợ tận nhà"
-            service_default = "Lắp đặt phụ kiện & Kiểm tra hệ thống"
+            offer = t("m5.script.offer_acc", norm_lang)
+            service_default = t("m5.script.svc_acc", norm_lang)
         elif trigger_type == "CARE_WARRANTY":
-            offer = "gói kiểm tra kỹ thuật miễn phí trước khi hết hạn bảo hành chính hãng"
-            service_default = "Kiểm tra bảo hành thiết bị tại nhà"
+            offer = t("m5.script.offer_warr", norm_lang)
+            service_default = t("m5.script.svc_warr", norm_lang)
         else:
-            offer = "ưu đãi tri ân khách VIP giảm thêm 500.000 đ khi kiểm tra, nâng cấp thiết bị tại cửa hàng"
-            service_default = "Tư vấn kỹ thuật & Chăm sóc VIP tại nhà"
+            offer = t("m5.script.offer_vip", norm_lang)
+            service_default = t("m5.script.svc_vip", norm_lang)
 
-        call_script = (
-            f"\"Dạ em chào anh/chị {c_name}, em là nhân viên kỹ thuật bên Điện Máy Anh Tâm 108 Cầu Giấy ạ. "
-            f"Nhà mình đang dùng chiếc {p_name} mua bên em. Hiện bên em đang có chương trình tri ân khách quen "
-            f"áp dụng {offer}. Em xin phép xếp thợ kỹ thuật qua hỗ trợ cho nhà mình nhé ạ?\""
+        call_script = t(
+            "m5.script.call_tpl",
+            norm_lang,
+            customer=c_name,
+            product=p_name,
+            offer=offer,
         )
-        zalo_zns = (
-            f"[Điện Máy Anh Tâm - 108 Cầu Giấy] Xin chào {c_name}! Tri ân khách hàng đã tin dùng {p_name}, "
-            f"cửa hàng gửi tặng Quý khách {offer}. Bấm trả lời để đặt lịch thợ qua tận nhà miễn phí đi lại!"
+        zalo_zns = t(
+            "m5.script.zalo_tpl",
+            norm_lang,
+            customer=c_name,
+            product=p_name,
+            offer=offer,
         )
         return {
             "call_script": call_script,
@@ -344,10 +364,12 @@ class CrmService(BaseService):
         note: str = "",
         channel: str = "CALL",
         ref_date: str = DEFAULT_REF_DATE,
+        lang: str = DEFAULT_LANG,
     ) -> Dict[str, Any]:
         """
         FR-CRM-04 & FR-CRM-05: Lưu nhật ký tương tác, áp đặt Cooldown 30 ngày và đặt lịch thợ (chặn trùng giờ).
         """
+        norm_lang = normalize_lang(lang)
         conn = self._get_connection()
         try:
             cur = conn.cursor()
@@ -364,7 +386,7 @@ class CrmService(BaseService):
                 return {
                     "success": False,
                     "error_code": "ERR_CRM_001",
-                    "error": f"Khách hàng đang trong chu kỳ Cooldown 30 ngày (đến {active_cd['cooldown_until']}). Vui lòng không làm phiền!",
+                    "error": t("m5.service.err_cooldown", norm_lang, until=active_cd["cooldown_until"]),
                 }
 
             # 2. Kiểm tra ERR_CRM_002: Chặn trùng lịch Kỹ thuật viên trước khi ghi bất kỳ dữ liệu nào
@@ -373,7 +395,7 @@ class CrmService(BaseService):
                     return {
                         "success": False,
                         "error_code": "ERR_MISSING_BOOKING",
-                        "error": "Cần chọn đầy đủ Ngày hẹn, Khung giờ và Kỹ thuật viên.",
+                        "error": t("m5.service.err_missing_booking", norm_lang),
                     }
                 conflict = cur.execute(
                     """
@@ -386,7 +408,13 @@ class CrmService(BaseService):
                     return {
                         "success": False,
                         "error_code": "ERR_CRM_002",
-                        "error": f"Thợ {technician_code} đã có lịch lúc {time_slot} ngày {appointment_date}. Vui lòng chọn thợ khác hoặc dời giờ!",
+                        "error": t(
+                            "m5.service.err_conflict",
+                            norm_lang,
+                            tech=technician_code,
+                            slot=time_slot,
+                            date=appointment_date,
+                        ),
                     }
 
             cooldown_until = (datetime.date.fromisoformat(ref_date) + datetime.timedelta(days=30)).isoformat()
@@ -433,8 +461,14 @@ class CrmService(BaseService):
             "appointment_id": appointment_id,
             "cooldown_until": cooldown_until,
             "message": (
-                f"Đã lưu nhật ký và chốt lịch hẹn thợ {technician_code} lúc {time_slot} ngày {appointment_date}!"
+                t(
+                    "m5.service.booked_ok",
+                    norm_lang,
+                    tech=technician_code,
+                    slot=time_slot,
+                    date=appointment_date,
+                )
                 if outcome == "CONVERTED_BOOKING"
-                else f"Đã ghi nhận kết quả chăm sóc ({outcome}). Chống spam đến {cooldown_until}."
+                else t("m5.service.logged_ok", norm_lang, outcome=outcome, until=cooldown_until)
             ),
         }

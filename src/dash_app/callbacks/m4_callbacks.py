@@ -1,7 +1,7 @@
 """
 Callbacks Module 04 (Parity V2): Dự báo nhập hàng 14/30 ngày, Cân đối ngân sách, Chỉnh SL +/-, Drawer Hãng & Xuất CSV.
 """
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import dash
 from dash import ALL, Input, Output, State, dcc, html, no_update
 
@@ -10,8 +10,92 @@ from src.dash_app.components.layout_shell import (
     format_vnd_full,
     get_brand_badge_class,
 )
+from src.utils.i18n import (
+    DEFAULT_LANG,
+    matches_product_search,
+    normalize_lang,
+    t,
+    t_product_name,
+    t_status,
+    t_vendor,
+)
 
 BRAND_COLORS = ["#0F172A", "#059669", "#F59E0B", "#2563EB", "#6366F1", "#EC4899"]
+
+
+def build_m4_static_i18n_updates(lang: str = DEFAULT_LANG) -> Tuple[Any, ...]:
+    """Trả về tuple giá trị i18n cho toàn bộ nhãn tĩnh của Module 04, Drawer & 2 Modals."""
+    norm_lang = normalize_lang(lang)
+    return (
+        # Header (14)
+        t("m4.header.title", norm_lang),
+        t("m4.header.cycle_14", norm_lang),
+        t("m4.header.cycle_30", norm_lang),
+        t("m4.header.budget_cap_lbl", norm_lang),
+        t("m4.header.budget_dropdown_title", norm_lang),
+        t("m4.header.budget_150", norm_lang),
+        t("m4.header.budget_200", norm_lang),
+        t("m4.header.budget_250", norm_lang),
+        t("m4.header.budget_350", norm_lang),
+        t("m4.header.btn_save", norm_lang),
+        t("m4.header.issued_po_prefix", norm_lang),
+        t("m4.header.issued_po_suffix", norm_lang),
+        t("m4.header.btn_reset_qty", norm_lang),
+        t("m4.header.btn_autobalance", norm_lang),
+        # 4 KPI Cards static labels (12)
+        t("m4.kpis.sku_title", norm_lang),
+        t("m4.kpis.sku_badge", norm_lang),
+        t("m4.kpis.units_title", norm_lang),
+        t("m4.kpis.units_badge", norm_lang),
+        t("m4.kpis.units_footer_1", norm_lang),
+        t("m4.kpis.units_footer_2", norm_lang),
+        t("m4.kpis.budget_title", norm_lang),
+        t("m4.kpis.budget_footer_2", norm_lang),
+        t("m4.kpis.savings_title", norm_lang),
+        t("m4.kpis.savings_sub", norm_lang),
+        t("m4.kpis.conf_prefix", norm_lang),
+        t("m4.kpis.savings_footer_2", norm_lang),
+        # Filter bar search placeholder (1)
+        t("m4.filter.search_placeholder", norm_lang),
+        # Table section (16)
+        t("m4.table.title", norm_lang),
+        t("m4.table.hint", norm_lang),
+        t("m4.table.legend_avl", norm_lang),
+        t("m4.table.legend_inc", norm_lang),
+        t("m4.table.legend_gap", norm_lang),
+        t("m4.table.col_product", norm_lang),
+        t("m4.table.col_stock", norm_lang),
+        t("m4.table.col_demand", norm_lang),
+        t("m4.table.col_qty", norm_lang),
+        t("m4.table.col_price", norm_lang),
+        t("m4.table.po_strip_title", norm_lang),
+        t("m4.table.btn_manage_all_po", norm_lang),
+        t("m4.table.footer_prefix", norm_lang),
+        t("m4.table.footer_strong", norm_lang),
+        t("m4.table.footer_suffix", norm_lang),
+        t("m4.table.btn_footer_reset", norm_lang),
+        # Right Supplier Panel (4)
+        t("m4.supplier.title", norm_lang),
+        t("m4.supplier.subtitle", norm_lang),
+        t("m4.supplier.alloc_lbl", norm_lang),
+        t("m4.supplier.btn_export_csv", norm_lang),
+        # Supplier Drawer (4)
+        t("m4.drawer.badge", norm_lang),
+        t("common.close", norm_lang),
+        t("m4.drawer.btn_export_excel", norm_lang),
+        t("m4.drawer.btn_open_approve", norm_lang),
+        # Approve Modal (5)
+        t("m4.modals.approve_title", norm_lang),
+        t("m4.modals.approve_subtitle", norm_lang),
+        t("m4.modals.btn_approve_csv", norm_lang),
+        t("m4.modals.btn_review", norm_lang),
+        t("m4.modals.btn_confirm_approve", norm_lang),
+        # Lifecycle Modal (4)
+        t("m4.modals.lifecycle_title", norm_lang),
+        t("m4.modals.lifecycle_subtitle", norm_lang),
+        t("m4.modals.btn_lifecycle_csv", norm_lang),
+        t("common.close", norm_lang),
+    )
 
 
 def compute_m4_items_state(
@@ -50,16 +134,27 @@ def compute_m4_items_state(
     skus_need = sum(1 for i in items if i["suggested_qty"] > 0)
     groups = replenish_svc.preview_po_grouping(items)
 
-    # Filter view items for table
-    q_search = (search_text or "").strip().lower()
+    # Filter view items for table (bilingual VI/EN product + supplier search)
+    q_search = (search_text or "").strip()
+    vendor_map = getattr(replenish_svc, "VENDOR_MAP", {})
     visible_items: List[Dict[str, Any]] = []
     for it in items:
         if not show_adequate and it["suggested_qty"] <= 0:
             continue
         if brand_filter and brand_filter != "ALL" and it["brand"] != brand_filter:
             continue
-        if q_search and q_search not in it["product_code"].lower() and q_search not in it["product_name"].lower():
-            continue
+        if q_search:
+            v_info = vendor_map.get(it["brand"])
+            v_vi = v_info[1] if v_info else ""
+            extras = [v_vi, t_vendor(v_vi, "en")] if v_vi else None
+            if not matches_product_search(
+                q_search,
+                sku=it["product_code"],
+                name_vi=it["product_name"],
+                brand=it["brand"],
+                extra_texts=extras,
+            ):
+                continue
         visible_items.append(it)
 
     if role == "ROLE_SALES":
@@ -108,8 +203,11 @@ def render_m4_workspace(
     qty_overrides: Optional[Dict[str, int]] = None,
     auto_balance: bool = False,
     role: str = "ROLE_OWNER",
+    lang: str = DEFAULT_LANG,
 ) -> Dict[str, Any]:
     """Dựng toàn bộ bảng, KPIs, Cards PO theo hãng, biểu đồ & modal preview cho Module 04."""
+    norm_lang = normalize_lang(lang)
+    masked_cur = t("common.masked_currency", norm_lang)
     replenish_svc = services_or_svc["replenishment"] if isinstance(services_or_svc, dict) else services_or_svc
     state = compute_m4_items_state(
         replenish_svc,
@@ -135,9 +233,12 @@ def render_m4_workspace(
         if it["suggested_qty"] > 0 or show_adequate:
             brand_counts[it["brand"]] = brand_counts.get(it["brand"], 0) + 1
     pills: List[Any] = [
-        html.Span("Nhà phân phối:", className="text-xs font-semibold text-slate-400 mr-1"),
+        html.Span(t("m4.filter.distributor_lbl", norm_lang), className="text-xs font-semibold text-slate-400 mr-1"),
         html.Button(
-            [html.Span("Tất cả "), html.Span(str(sum(brand_counts.values())), className="px-1.5 py-0.2 rounded bg-white/20 text-[11px]")],
+            [
+                html.Span(t("m4.filter.all_btn", norm_lang)),
+                html.Span(str(sum(brand_counts.values())), className="px-1.5 py-0.2 rounded bg-white/20 text-[11px]"),
+            ],
             id={"type": "m4-brand-pill", "brand": "ALL"},
             n_clicks=0,
             className=(
@@ -175,7 +276,6 @@ def render_m4_workspace(
         inc = int(it["inc"])
         demand_total = max(1.0, float(it["forecast_demand"]) + float(it["safety_stock"]))
         avl_pos = max(0, avl)
-        # Lượng hàng đang về ròng còn lại sau khi bù đơn đã giữ cọc nếu avl < 0
         inc_effective = max(0, avl + inc - avl_pos)
         gap = max(0.0, demand_total - (avl + inc))
         bar_denom = max(1.0, float(avl_pos + inc_effective) + gap, demand_total)
@@ -184,8 +284,14 @@ def render_m4_workspace(
         pct_gap = max(0.0, round(100.0 - pct_avl - pct_inc, 1)) if gap > 0 else 0.0
 
         brand_cls = get_brand_badge_class(it.get("brand"))
-        unit_price_txt = "****** đ" if role == "ROLE_SALES" else format_vnd_full(it["cost_price"], role)
-        line_total_txt = "****** đ" if role == "ROLE_SALES" else format_vnd_compact(it["line_total"] or 0, role)
+        unit_price_txt = masked_cur if role == "ROLE_SALES" else format_vnd_full(it["cost_price"], role, lang=norm_lang)
+        line_total_txt = masked_cur if role == "ROLE_SALES" else format_vnd_compact(it["line_total"] or 0, role, lang=norm_lang)
+        disp_name = t_product_name(code, it["product_name"], lang=norm_lang)
+        status_txt = (
+            t("m4.table.status_suggest", norm_lang)
+            if int(it["suggested_qty"]) > 0
+            else t("m4.table.status_adequate", norm_lang)
+        )
 
         table_rows.append(
             html.Tr(
@@ -196,7 +302,7 @@ def render_m4_workspace(
                         children=[
                             html.Div(
                                 [
-                                    html.Span(it["product_name"], className="font-semibold text-slate-900 leading-snug"),
+                                    html.Span(disp_name, className="font-semibold text-slate-900 leading-snug"),
                                     html.Span(it["brand"], className=f"px-1.5 py-0.5 rounded border text-[10px] font-bold {brand_cls}"),
                                 ],
                                 className="flex flex-wrap items-center gap-1.5",
@@ -204,7 +310,15 @@ def render_m4_workspace(
                             html.Div(
                                 [
                                     html.Span(code, className="font-code font-semibold text-slate-500"),
-                                    html.Span(f" · Đặt tối thiểu {it['moq']} · Quy cách {it['pack_size']} · Độ tin cậy {it['confidence_score']:.0f}%"),
+                                    html.Span(
+                                        t(
+                                            "m4.table.meta_row",
+                                            norm_lang,
+                                            moq=it["moq"],
+                                            pack=it["pack_size"],
+                                            conf=f"{it['confidence_score']:.0f}",
+                                        )
+                                    ),
                                 ],
                                 className="text-[11px] text-slate-400 mt-0.5",
                             ),
@@ -215,12 +329,21 @@ def render_m4_workspace(
                         children=[
                             html.Div(
                                 [
-                                    html.Span(f"Có thể bán: {avl}", className=f"font-bold font-code {'text-rose-600' if avl <= 2 else 'text-slate-800'}"),
-                                    html.Span(f" · Đang về: +{inc}", className="text-blue-600 font-semibold font-code"),
+                                    html.Span(
+                                        t("m4.table.avl_lbl", norm_lang, avl=avl),
+                                        className=f"font-bold font-code {'text-rose-600' if avl <= 2 else 'text-slate-800'}",
+                                    ),
+                                    html.Span(
+                                        t("m4.table.inc_lbl", norm_lang, inc=inc),
+                                        className="text-blue-600 font-semibold font-code",
+                                    ),
                                 ],
                                 className="text-xs",
                             ),
-                            html.Div(f"Định mức an toàn: {it['safety_stock']} chiếc", className="text-[11px] text-slate-400 mt-0.5"),
+                            html.Div(
+                                t("m4.table.safety_lbl", norm_lang, ss=it["safety_stock"]),
+                                className="text-[11px] text-slate-400 mt-0.5",
+                            ),
                         ],
                     ),
                     html.Td(
@@ -228,8 +351,21 @@ def render_m4_workspace(
                         children=[
                             html.Div(
                                 [
-                                    html.Span(f"Nhu cầu {state['cycle_days']} ngày: {it['forecast_demand']:.1f}", className="font-medium text-slate-700"),
-                                    html.Span(f"Thiếu {gap:.0f}" if gap > 0 else "Đủ tồn", className=f"font-bold {'text-rose-600' if gap > 0 else 'text-emerald-600'}"),
+                                    html.Span(
+                                        t(
+                                            "m4.table.demand_lbl",
+                                            norm_lang,
+                                            days=state["cycle_days"],
+                                            demand=f"{it['forecast_demand']:.1f}",
+                                        ),
+                                        className="font-medium text-slate-700",
+                                    ),
+                                    html.Span(
+                                        t("m4.table.gap_short", norm_lang, gap=f"{gap:.0f}")
+                                        if gap > 0
+                                        else t("m4.table.gap_ok", norm_lang),
+                                        className=f"font-bold {'text-rose-600' if gap > 0 else 'text-emerald-600'}",
+                                    ),
                                 ],
                                 className="flex items-center justify-between text-[11px] mb-1 tabular-nums",
                             ),
@@ -254,14 +390,17 @@ def render_m4_workspace(
                                 ],
                                 className="inline-flex items-center justify-center gap-1",
                             ),
-                            html.Div(it["status_label"], className="text-[10px] text-slate-400 mt-1"),
+                            html.Div(status_txt, className="text-[10px] text-slate-400 mt-1"),
                         ],
                     ),
                     html.Td(
                         className="pl-2.5 pr-4 py-3 align-top text-right tabular-nums",
                         children=[
                             html.Div(line_total_txt, className="font-code font-bold text-slate-900 cost-val"),
-                            html.Div(f"{unit_price_txt}/máy", className="text-[11px] text-slate-400 mt-0.5 cost-val"),
+                            html.Div(
+                                t("m4.table.unit_price_suffix", norm_lang, price=unit_price_txt),
+                                className="text-[11px] text-slate-400 mt-0.5 cost-val",
+                            ),
                         ],
                     ),
                 ],
@@ -272,7 +411,7 @@ def render_m4_workspace(
         table_rows = [
             html.Tr(
                 html.Td(
-                    "Không có mặt hàng cần nhập theo bộ lọc hiện tại. Thử bật 'Hiện cả mã đã đủ tồn'.",
+                    t("m4.table.empty_rows", norm_lang),
                     colSpan=5,
                     className="py-8 text-center text-xs text-slate-400",
                 )
@@ -288,7 +427,8 @@ def render_m4_workspace(
         color = BRAND_COLORS[idx % len(BRAND_COLORS)]
         stacked_bars.append(html.Div(style={"width": f"{share_pct}%", "backgroundColor": color}, className="h-full"))
         freeship = amt >= 10_000_000
-        amt_txt = "****** đ" if role == "ROLE_SALES" else format_vnd_compact(amt, role)
+        amt_txt = masked_cur if role == "ROLE_SALES" else format_vnd_compact(amt, role, lang=norm_lang)
+        disp_vendor = t_vendor(g["vendor_name"], lang=norm_lang)
         supplier_cards.append(
             html.Div(
                 className="p-3 rounded-xl border border-slate-200 bg-white hover:border-blue-300 hover:shadow-xs transition",
@@ -303,22 +443,27 @@ def render_m4_workspace(
                                 className="flex items-center",
                             ),
                             html.Span(
-                                "✓ Freeship" if freeship else "Cần ghép thêm",
+                                t("m4.supplier.freeship_ok", norm_lang)
+                                if freeship
+                                else t("m4.supplier.freeship_need", norm_lang),
                                 className=f"px-2 py-0.5 rounded text-[10px] font-bold {'bg-emerald-50 text-emerald-700 border border-emerald-200' if freeship else 'bg-amber-50 text-amber-700 border border-amber-200'}",
                             ),
                         ],
                         className="flex items-center justify-between gap-2",
                     ),
-                    html.Div(g["vendor_name"], className="text-[11px] text-slate-500 truncate mt-0.5"),
+                    html.Div(disp_vendor, className="text-[11px] text-slate-500 truncate mt-0.5"),
                     html.Div(
                         [
-                            html.Span(f"{len(g['items'])} mặt hàng · {g['total_units']} thiết bị", className="text-[11px] font-medium text-slate-600"),
+                            html.Span(
+                                t("m4.supplier.items_units", norm_lang, items=len(g["items"]), units=g["total_units"]),
+                                className="text-[11px] font-medium text-slate-600",
+                            ),
                             html.Span(amt_txt, className="font-code font-bold text-xs text-slate-900 cost-val"),
                         ],
                         className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100",
                     ),
                     html.Button(
-                        "Xem chi tiết phiếu Hãng →",
+                        t("m4.supplier.btn_view_drawer", norm_lang),
                         id={"type": "m4-open-vendor-drawer", "vendor": g["brand"]},
                         n_clicks=0,
                         className="mt-2 w-full py-1.5 rounded-lg text-[11px] font-semibold bg-slate-50 hover:bg-blue-50 text-blue-700 border border-slate-200 cursor-pointer",
@@ -329,21 +474,37 @@ def render_m4_workspace(
 
     if not supplier_cards:
         supplier_cards = [
-            html.Div("Chưa có mặt hàng nào có số lượng > 0 để gom đơn nhập.", className="p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl")
+            html.Div(
+                t("m4.supplier.empty_cards", norm_lang),
+                className="p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl",
+            )
         ]
 
     # Approve Modal body
     approve_body: List[Any] = []
     for idx, g in enumerate(groups, start=1):
-        amt_txt = "****** đ" if role == "ROLE_SALES" else format_vnd_full(g["total_amount"], role)
-        skus_txt = ", ".join(f"{x['product_code']} ({x['quantity']} chiếc)" for x in g["items"])
+        amt_txt = masked_cur if role == "ROLE_SALES" else format_vnd_full(g["total_amount"], role, lang=norm_lang)
+        disp_vendor = t_vendor(g["vendor_name"], lang=norm_lang)
+        skus_txt = ", ".join(
+            t("m4.modals.approve_sku_item", norm_lang, code=x["product_code"], qty=x["quantity"])
+            for x in g["items"]
+        )
         approve_body.append(
             html.Div(
                 className="p-3 border border-slate-200 rounded-xl bg-slate-50 flex justify-between items-center gap-3",
                 children=[
                     html.Div(
                         [
-                            html.Strong(f"{idx}. Đơn nhập {g['brand'].upper()} · {g['vendor_name']}", className="text-slate-900"),
+                            html.Strong(
+                                t(
+                                    "m4.modals.approve_group_title",
+                                    norm_lang,
+                                    idx=idx,
+                                    brand=g["brand"].upper(),
+                                    vendor=disp_vendor,
+                                ),
+                                className="text-slate-900",
+                            ),
                             html.Div(skus_txt, className="text-slate-500 mt-0.5 font-code text-[11px]"),
                         ]
                     ),
@@ -353,10 +514,20 @@ def render_m4_workspace(
         )
     approve_body.append(
         html.Div(
-            className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex justify-between items-center font-bold text-emerald-900",
+            className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex justify-between items-center font-bold text-emerald-900 gap-2",
             children=[
-                html.Span(f"TỔNG DỰ TOÁN ({len(groups)} đơn nhập · Đạt Freeship {freeship_count}/{len(groups)} hãng)"),
-                html.Span("****** đ" if role == "ROLE_SALES" else format_vnd_full(total_cost, role), className="font-code text-sm cost-val"),
+                html.Span(
+                    t(
+                        "m4.modals.approve_total_lbl",
+                        norm_lang,
+                        count=len(groups),
+                        ok=freeship_count,
+                    )
+                ),
+                html.Span(
+                    masked_cur if role == "ROLE_SALES" else format_vnd_full(total_cost, role, lang=norm_lang),
+                    className="font-code text-sm cost-val shrink-0",
+                ),
             ],
         )
     )
@@ -366,22 +537,25 @@ def render_m4_workspace(
     po_strip_cards = []
     po_lifecycle_rows = []
     for p in recent_pos[:2]:
-        po_amt = "****** đ" if role == "ROLE_SALES" else format_vnd_compact(p["total_amount"], role)
+        po_amt = masked_cur if role == "ROLE_SALES" else format_vnd_compact(p["total_amount"], role, lang=norm_lang)
+        disp_vendor = t_vendor(p["vendor_name"], lang=norm_lang)
+        disp_status = t_status(p["status"] or "Đang vận chuyển", lang=norm_lang)
+        eta_val = p["expected_delivery_date"] or t("m4.modals.eta_updating", norm_lang)
         po_strip_cards.append(
             html.Div(
                 className="p-2.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs",
                 children=[
                     html.Div(
                         [
-                            html.Div(f"{p['purchase_code']} · {p['vendor_name']}", className="font-bold text-slate-800 truncate"),
-                            html.Div(f"ETA: {p['expected_delivery_date'] or 'Đang cập nhật'}", className="text-[11px] text-slate-400"),
+                            html.Div(f"{p['purchase_code']} · {disp_vendor}", className="font-bold text-slate-800 truncate"),
+                            html.Div(t("m4.modals.eta_lbl", norm_lang, eta=eta_val), className="text-[11px] text-slate-400"),
                         ],
                         className="min-w-0",
                     ),
                     html.Div(
                         [
                             html.Div(po_amt, className="font-mono font-bold text-slate-900 cost-val"),
-                            html.Span(p["status"] or "Đang vận chuyển", className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-semibold"),
+                            html.Span(disp_status, className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-semibold"),
                         ],
                         className="text-right shrink-0",
                     ),
@@ -389,21 +563,31 @@ def render_m4_workspace(
             )
         )
     for p in recent_pos:
-        po_amt = "****** đ" if role == "ROLE_SALES" else format_vnd_full(p["total_amount"], role)
+        po_amt = masked_cur if role == "ROLE_SALES" else format_vnd_full(p["total_amount"], role, lang=norm_lang)
+        disp_vendor = t_vendor(p["vendor_name"], lang=norm_lang)
+        disp_status = t_status(p["status"] or "Đang vận chuyển", lang=norm_lang)
         po_lifecycle_rows.append(
             html.Div(
                 className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3",
                 children=[
                     html.Div(
                         [
-                            html.Strong(f"{p['purchase_code']} · {p['vendor_name']}", className="text-slate-900"),
-                            html.Div(f"Ngày đặt: {p['order_time']} · Dự kiến về: {p['expected_delivery_date'] or 'N/A'}", className="text-slate-500 mt-0.5"),
+                            html.Strong(f"{p['purchase_code']} · {disp_vendor}", className="text-slate-900"),
+                            html.Div(
+                                t(
+                                    "m4.modals.po_row_meta",
+                                    norm_lang,
+                                    order_time=p["order_time"],
+                                    eta=p["expected_delivery_date"] or "N/A",
+                                ),
+                                className="text-slate-500 mt-0.5",
+                            ),
                         ]
                     ),
                     html.Div(
                         [
                             html.Div(po_amt, className="font-mono font-bold text-slate-900 cost-val"),
-                            html.Span(p["status"] or "Đang vận chuyển", className="inline-block mt-1 px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold"),
+                            html.Span(disp_status, className="inline-block mt-1 px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold"),
                         ],
                         className="text-right shrink-0",
                     ),
@@ -412,33 +596,60 @@ def render_m4_workspace(
         )
 
     # Strings for KPIs
-    budget_text_short = "****** đ" if role == "ROLE_SALES" else format_vnd_compact(cap, role)
-    total_cost_txt = "****** đ" if role == "ROLE_SALES" else format_vnd_compact(total_cost, role)
-    cap_label_txt = "/ Trần ******" if role == "ROLE_SALES" else f"/ Trần {format_vnd_compact(cap, role)}"
-    pct_txt = "Ẩn theo quyền" if role == "ROLE_SALES" else f"{pct:.1f}% ngân sách"
-    remain_txt = (
-        "****** đ"
+    budget_text_short = masked_cur if role == "ROLE_SALES" else format_vnd_compact(cap, role, lang=norm_lang)
+    total_cost_txt = masked_cur if role == "ROLE_SALES" else format_vnd_compact(total_cost, role, lang=norm_lang)
+    cap_label_txt = (
+        t("m4.kpis.cap_masked", norm_lang)
         if role == "ROLE_SALES"
-        else (f"Còn dư: +{format_vnd_compact(remain, role)}" if remain >= 0 else f"Vượt trần: {format_vnd_compact(abs(remain), role)}")
+        else t("m4.kpis.cap_label", norm_lang, cap=format_vnd_compact(cap, role, lang=norm_lang))
     )
-    savings_txt = "****** đ" if role == "ROLE_SALES" else f"+{format_vnd_compact(total_cost * 0.015, role)}"
-    approve_btn_label = (
-        f"Chỉ Quản lý được duyệt {len(groups)} Đơn"
+    pct_txt = (
+        t("m4.kpis.budget_hidden", norm_lang)
         if role == "ROLE_SALES"
-        else f"Duyệt & Xuất {len(groups)} Đơn Nhập ({format_vnd_compact(total_cost, role)})"
+        else t("m4.kpis.budget_pct", norm_lang, pct=f"{pct:.1f}")
+    )
+    if role == "ROLE_SALES":
+        remain_txt = masked_cur
+    elif remain >= 0:
+        remain_txt = t("m4.kpis.remain_pos", norm_lang, amount=format_vnd_compact(remain, role, lang=norm_lang))
+    else:
+        remain_txt = t("m4.kpis.remain_over", norm_lang, amount=format_vnd_compact(abs(remain), role, lang=norm_lang))
+    savings_txt = (
+        masked_cur
+        if role == "ROLE_SALES"
+        else f"+{format_vnd_compact(total_cost * 0.015, role, lang=norm_lang)}"
+    )
+    approve_btn_label = (
+        t("m4.supplier.btn_approve_sales", norm_lang, count=len(groups))
+        if role == "ROLE_SALES"
+        else t(
+            "m4.supplier.btn_approve_owner",
+            norm_lang,
+            count=len(groups),
+            total=format_vnd_compact(total_cost, role, lang=norm_lang),
+        )
     )
 
     return {
         "state": state,
-        "header_order_badge": f"{len(groups)} ĐƠN NHẬP ĐỀ XUẤT",
+        "header_order_badge": t("m4.header.orders_badge", norm_lang, count=len(groups)),
         "header_budget_text": budget_text_short,
         "issued_po_count": str(len(recent_pos)),
-        "kpi_sku_count": f"{state['skus_need']} mã trọng yếu",
-        "kpi_brand_span": f"trên {len(groups)} hãng",
-        "kpi_cycle_note": f"Thiếu hàng trong {state['cycle_days']} ngày tới nếu chưa đặt",
-        "kpi_toggle_adequate_text": "Ẩn mã đã đủ tồn" if show_adequate else "+ Hiện mã đã đủ tồn",
-        "kpi_total_units": f"{state['total_units']} thiết bị",
-        "kpi_order_count_text": f"{len(groups)} đơn đặt nhập",
+        "kpi_sku_count": t("m4.kpis.sku_count", norm_lang, count=state["skus_need"]),
+        "kpi_brand_span": t("m4.kpis.brand_span", norm_lang, count=len(groups)),
+        "kpi_cycle_note": t("m4.kpis.cycle_note", norm_lang, days=state["cycle_days"]),
+        "kpi_toggle_adequate_text": (
+            t("m4.kpis.hide_adequate", norm_lang)
+            if show_adequate
+            else t("m4.kpis.show_adequate", norm_lang)
+        ),
+        "filter_toggle_adequate_text": (
+            t("m4.filter.toggle_hide", norm_lang)
+            if show_adequate
+            else t("m4.filter.toggle_show", norm_lang)
+        ),
+        "kpi_total_units": t("m4.kpis.total_units", norm_lang, count=state["total_units"]),
+        "kpi_order_count_text": t("m4.kpis.order_count", norm_lang, count=len(groups)),
         "kpi_budget_badge": pct_txt,
         "kpi_total_cost": total_cost_txt,
         "kpi_cap_label": cap_label_txt,
@@ -449,17 +660,29 @@ def render_m4_workspace(
             else "h-full bg-emerald-500 rounded-full transition-all duration-200"
         ),
         "kpi_budget_remain": remain_txt,
-        "kpi_freeship_badge": f"{freeship_count}/{len(groups)} đơn Freeship" if groups else "0 đơn",
+        "kpi_freeship_badge": (
+            t("m4.kpis.freeship_badge", norm_lang, ok=freeship_count, total=len(groups))
+            if groups
+            else t("m4.kpis.freeship_zero", norm_lang)
+        ),
         "kpi_savings_val": savings_txt,
         "kpi_conf_val": f"{state['avg_confidence']:.1f}%",
         "brand_pills": pills,
         "table_rows": table_rows,
         "supplier_cards": supplier_cards,
         "stacked_bars": stacked_bars,
-        "right_summary_badge": "Vượt trần!" if (state["over_budget"] and role != "ROLE_SALES") else "Trong trần ngân sách",
-        "right_allocation_text": "****** đ" if role == "ROLE_SALES" else f"{format_vnd_compact(total_cost, role)} / {format_vnd_compact(cap, role)} ({pct:.1f}%)",
-        "shipping_benefit_title": f"Đạt Miễn phí vận chuyển cho {freeship_count}/{len(groups)} đơn (>10 tr/đơn)",
-        "shipping_benefit_sub": f"Ước tính chiết khấu thanh toán sớm 1,5%: {savings_txt}",
+        "right_summary_badge": (
+            t("m4.supplier.badge_over", norm_lang)
+            if (state["over_budget"] and role != "ROLE_SALES")
+            else t("m4.supplier.badge_within", norm_lang)
+        ),
+        "right_allocation_text": (
+            masked_cur
+            if role == "ROLE_SALES"
+            else f"{format_vnd_compact(total_cost, role, lang=norm_lang)} / {format_vnd_compact(cap, role, lang=norm_lang)} ({pct:.1f}%)"
+        ),
+        "shipping_benefit_title": t("m4.supplier.benefit_title", norm_lang, ok=freeship_count, total=len(groups)),
+        "shipping_benefit_sub": t("m4.supplier.benefit_sub", norm_lang, savings=savings_txt),
         "approve_btn_text": approve_btn_label,
         "approve_disabled": role == "ROLE_SALES" or len(groups) == 0,
         "recent_po_strip": po_strip_cards,
@@ -471,7 +694,6 @@ def render_m4_workspace(
 def generate_m4_po_csv(replenish_svc: Any, items: List[Dict[str, Any]]) -> bytes:
     """Xuất CSV bảng gom nhóm PO theo nhà phân phối."""
     clean_items = [dict(i) for i in items]
-    # Bảo đảm cost_price có số hợp lệ khi tạo CSV nội bộ
     if any(i.get("cost_price") is None for i in clean_items):
         ref = {x["product_code"]: x for x in replenish_svc.get_replenishment_recommendations(role="ROLE_OWNER")["items"]}
         for i in clean_items:
@@ -485,14 +707,82 @@ def submit_m4_purchase_orders(
     replenish_svc: Any,
     items: List[Dict[str, Any]],
     role: str = "ROLE_OWNER",
+    lang: str = DEFAULT_LANG,
 ) -> Dict[str, Any]:
     """Ghi đơn PO vào SQLite thông qua ReplenishmentService (kiểm tra RBAC)."""
-    return replenish_svc.create_grouped_purchase_orders(items, role=role)
+    return replenish_svc.create_grouped_purchase_orders(items, role=role, lang=lang)
 
 
 def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
     """Đăng ký toàn bộ callbacks tương tác cho Module 04."""
     replenish_svc = services["replenishment"]
+
+    @app.callback(
+        Output("m4HeaderTitle", "children"),
+        Output("m4Cycle14Btn", "children"),
+        Output("m4Cycle30Btn", "children"),
+        Output("m4BudgetCapLbl", "children"),
+        Output("m4BudgetDropdownTitle", "children"),
+        Output("m4Budget150Btn", "children"),
+        Output("m4Budget200Btn", "children"),
+        Output("m4Budget250Btn", "children"),
+        Output("m4Budget350Btn", "children"),
+        Output("m4ApplyCustomBudgetBtn", "children"),
+        Output("m4IssuedPoPrefix", "children"),
+        Output("m4IssuedPoSuffix", "children"),
+        Output("m4ResetQtyBtn", "children"),
+        Output("m4AutoBalanceLabel", "children"),
+        Output("m4Kpi1Title", "children"),
+        Output("m4Kpi1Badge", "children"),
+        Output("m4Kpi2Title", "children"),
+        Output("m4Kpi2Badge", "children"),
+        Output("m4Kpi2Footer1", "children"),
+        Output("m4Kpi2Footer2", "children"),
+        Output("m4Kpi3Title", "children"),
+        Output("m4Kpi3Footer2", "children"),
+        Output("m4Kpi4Title", "children"),
+        Output("m4Kpi4Sub", "children"),
+        Output("m4Kpi4ConfPrefix", "children"),
+        Output("m4Kpi4Footer2", "children"),
+        Output("m4SearchInput", "placeholder"),
+        Output("m4TableTitle", "children"),
+        Output("m4TableHint", "children"),
+        Output("m4LegendAvl", "children"),
+        Output("m4LegendInc", "children"),
+        Output("m4LegendGap", "children"),
+        Output("m4ThProduct", "children"),
+        Output("m4ThStock", "children"),
+        Output("m4ThDemand", "children"),
+        Output("m4ThQty", "children"),
+        Output("m4ThPrice", "children"),
+        Output("m4PoStripTitle", "children"),
+        Output("m4ManageAllPoBtn", "children"),
+        Output("m4FooterPrefix", "children"),
+        Output("m4FooterStrong", "children"),
+        Output("m4FooterSuffix", "children"),
+        Output("m4FooterResetBtn", "children"),
+        Output("m4SupplierTitle", "children"),
+        Output("m4SupplierSubtitle", "children"),
+        Output("m4SupplierAllocLbl", "children"),
+        Output("m4QuickCsvBtn", "children"),
+        Output("m4DrawerBadge", "children"),
+        Output("m4CloseDrawerFooterBtn", "children"),
+        Output("m4DrawerExportCsvBtn", "children"),
+        Output("m4DrawerApproveSingleBtn", "children"),
+        Output("m4ApproveModalTitle", "children"),
+        Output("m4ApproveModalSubtitle", "children"),
+        Output("m4ApproveExportCsvBtn", "children"),
+        Output("m4CancelApproveModalBtn", "children"),
+        Output("m4ConfirmApproveBtn", "children"),
+        Output("m4LifecycleModalTitle", "children"),
+        Output("m4LifecycleModalSubtitle", "children"),
+        Output("m4LifecycleExportCsvBtn", "children"),
+        Output("m4CloseLifecycleFooterBtn", "children"),
+        Input("store-lang", "data"),
+        prevent_initial_call=False,
+    )
+    def on_m4_lang_sync(lang):
+        return build_m4_static_i18n_updates(lang or DEFAULT_LANG)
 
     @app.callback(
         Output("m4BudgetDropdown", "className"),
@@ -604,7 +894,6 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
             return {}, True
         tid = ctx.triggered_id
         if isinstance(tid, dict) and tid.get("type") in ("m4-qty-minus", "m4-qty-plus"):
-            # Guard against initial dynamic mount trigger with n_clicks=0
             if not any(m_clicks or []) and not any(p_clicks or []):
                 return no_update, no_update
             sku = tid["sku"]
@@ -634,6 +923,7 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
         Output("m4KpiBrandSpan", "children"),
         Output("m4KpiCycleNote", "children"),
         Output("m4KpiToggleAquaText", "children"),
+        Output("m4ToggleAdequateBtn", "children"),
         Output("m4KpiTotalUnits", "children"),
         Output("m4KpiOrderCountText", "children"),
         Output("m4KpiBudgetBadge", "children"),
@@ -666,8 +956,9 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
         Input("store-m4-autobalance", "data"),
         Input("store-m4-po-refresh", "data"),
         Input("store-role", "data"),
+        Input("store-lang", "data"),
     )
-    def sync_m4_workspace(cycle, budget, brand, show_adq, search_txt, overrides, auto_bal, _po_ref, role):
+    def sync_m4_workspace(cycle, budget, brand, show_adq, search_txt, overrides, auto_bal, _po_ref, role, lang):
         res = render_m4_workspace(
             replenish_svc,
             cycle_days=cycle or 14,
@@ -678,6 +969,7 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
             qty_overrides=overrides,
             auto_balance=bool(auto_bal),
             role=role or "ROLE_OWNER",
+            lang=lang or DEFAULT_LANG,
         )
         return (
             res["header_order_badge"],
@@ -687,6 +979,7 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
             res["kpi_brand_span"],
             res["kpi_cycle_note"],
             res["kpi_toggle_adequate_text"],
+            res["filter_toggle_adequate_text"],
             res["kpi_total_units"],
             res["kpi_order_count_text"],
             res["kpi_budget_badge"],
@@ -727,9 +1020,10 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
         State("store-m4-qty-overrides", "data"),
         State("store-m4-autobalance", "data"),
         State("store-role", "data"),
+        State("store-lang", "data"),
         prevent_initial_call=True,
     )
-    def toggle_supplier_drawer(open_clicks, c1, c2, go_approve, cycle, budget, overrides, auto_bal, role):
+    def toggle_supplier_drawer(open_clicks, c1, c2, go_approve, cycle, budget, overrides, auto_bal, role, lang):
         ctx = dash.callback_context
         base_drawer = "fixed top-0 right-0 h-full w-[480px] max-w-full bg-white shadow-2xl border-l border-slate-200 z-50 transform transition-transform duration-200 flex flex-col justify-between"
         closed = ("fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-40 hidden", f"{base_drawer} translate-x-full", "", "", [])
@@ -737,6 +1031,8 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
             return closed
         tid = ctx.triggered_id
         if isinstance(tid, dict) and tid.get("type") == "m4-open-vendor-drawer" and any(open_clicks or []):
+            norm_lang = normalize_lang(lang or DEFAULT_LANG)
+            masked_cur = t("common.masked_currency", norm_lang)
             vendor = tid["vendor"]
             state = compute_m4_items_state(
                 replenish_svc,
@@ -752,9 +1048,19 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
             body = [
                 html.Div(
                     [
-                        html.Div(f"{line['product_name']} ({line['product_code']})", className="font-semibold text-slate-900"),
                         html.Div(
-                            f"Số lượng: {line['quantity']} chiếc · Thành tiền: {'****** đ' if role == 'ROLE_SALES' else format_vnd_full(line['line_total'], role)}",
+                            f"{t_product_name(line['product_code'], line['product_name'], lang=norm_lang)} ({line['product_code']})",
+                            className="font-semibold text-slate-900",
+                        ),
+                        html.Div(
+                            t(
+                                "m4.drawer.line_meta",
+                                norm_lang,
+                                qty=line["quantity"],
+                                total=masked_cur
+                                if role == "ROLE_SALES"
+                                else format_vnd_full(line["line_total"], role, lang=norm_lang),
+                            ),
                             className="text-slate-600 mt-0.5 cost-val",
                         ),
                     ],
@@ -762,11 +1068,19 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
                 )
                 for line in grp["items"]
             ]
-            meta = f"{grp['vendor_code']} · {grp['total_units']} thiết bị · Tổng {'****** đ' if role == 'ROLE_SALES' else format_vnd_full(grp['total_amount'], role)}"
+            meta = t(
+                "m4.drawer.vendor_meta",
+                norm_lang,
+                code=grp["vendor_code"],
+                units=grp["total_units"],
+                total=masked_cur
+                if role == "ROLE_SALES"
+                else format_vnd_full(grp["total_amount"], role, lang=norm_lang),
+            )
             return (
                 "fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-40",
                 f"{base_drawer} translate-x-0",
-                grp["vendor_name"],
+                t_vendor(grp["vendor_name"], lang=norm_lang),
                 meta,
                 body,
             )
@@ -813,11 +1127,13 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
         State("store-m4-autobalance", "data"),
         State("store-role", "data"),
         State("store-m4-po-refresh", "data"),
+        State("store-lang", "data"),
         prevent_initial_call=True,
     )
-    def approve_and_create_po(n_clicks, cycle, budget, overrides, auto_bal, role, cur_ref):
+    def approve_and_create_po(n_clicks, cycle, budget, overrides, auto_bal, role, cur_ref, lang):
         if not n_clicks:
             return no_update, no_update
+        norm_lang = normalize_lang(lang or DEFAULT_LANG)
         state = compute_m4_items_state(
             replenish_svc,
             cycle_days=cycle or 14,
@@ -826,10 +1142,19 @@ def register_m4_callbacks(app: Any, services: Dict[str, Any]) -> None:
             auto_balance=bool(auto_bal),
             role="ROLE_OWNER",
         )
-        res = submit_m4_purchase_orders(replenish_svc, state["items"], role=role or "ROLE_OWNER")
+        res = submit_m4_purchase_orders(
+            replenish_svc,
+            state["items"],
+            role=role or "ROLE_OWNER",
+            lang=norm_lang,
+        )
         if res.get("success"):
             return (cur_ref or 0) + 1, {"open": True, "message": res["message"], "kind": "success"}
-        return no_update, {"open": True, "message": res.get("error", "Không thể phát hành đơn PO"), "kind": "error"}
+        return no_update, {
+            "open": True,
+            "message": res.get("error", t("m4.service.err_fallback", norm_lang)),
+            "kind": "error",
+        }
 
     @app.callback(
         Output("m4-download-csv", "data"),

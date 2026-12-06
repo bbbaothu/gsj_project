@@ -4,6 +4,7 @@ Lớp dịch vụ xử lý nghiệp vụ Phân hệ 03: Gợi ý xả hàng & Đ
 from typing import Any, Dict, List, Optional
 
 from src.services.base_service import BaseService
+from src.utils.i18n import DEFAULT_LANG, format_currency_vnd, normalize_lang, t
 
 
 class ClearanceService(BaseService):
@@ -338,10 +339,12 @@ class ClearanceService(BaseService):
         target_qty: int,
         clearance_price: float,
         role: str = "ROLE_OWNER",
+        lang: str = DEFAULT_LANG,
     ) -> Dict[str, Any]:
         """
         FR-CLR-04 & ERR_CLR_001: Duyệt chiến dịch xả kho, đồng bộ giá bán lên PoS & giải quyết cảnh báo M2.
         """
+        norm_lang = normalize_lang(lang)
         conn = self._get_connection()
         try:
             prod = self._get_product(conn, product_code)
@@ -350,10 +353,14 @@ class ClearanceService(BaseService):
                 return {
                     "success": False,
                     "error_code": "ERR_CLR_001",
-                    "error": "Chỉ Chủ cửa hàng (ROLE_OWNER) mới có quyền phê duyệt hoặc áp dụng giá xả hàng dưới giá vốn.",
+                    "error": t("m3.service.err_owner_only", norm_lang),
                 }
             if target_qty <= 0:
-                return {"success": False, "error_code": "ERR_INVALID_QTY", "error": "Số lượng xả mục tiêu phải > 0."}
+                return {
+                    "success": False,
+                    "error_code": "ERR_INVALID_QTY",
+                    "error": t("m3.service.err_invalid_qty", norm_lang),
+                }
 
             expected_profit = round((clearance_price - cost) * target_qty, 0)
             cur = conn.cursor()
@@ -376,5 +383,11 @@ class ClearanceService(BaseService):
             "campaign_id": campaign_id,
             "product_code": product_code,
             "clearance_price": clearance_price,
-            "message": f"Đã phê duyệt chiến dịch xả hàng {product_code} ({tactic_code}) với giá {clearance_price:,.0f} đ.",
+            "message": t(
+                "m3.service.approved_ok",
+                norm_lang,
+                product_code=product_code,
+                tactic_code=tactic_code,
+                price=format_currency_vnd(clearance_price, "ROLE_OWNER", lang=norm_lang, compact=False),
+            ),
         }

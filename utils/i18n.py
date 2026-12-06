@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlencode
 
 SUPPORTED_LANGS = ("vi", "en")
 DEFAULT_LANG = "vi"
+APP_DEFAULT_LANG = "en"
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _LOCALES_DIR = _PROJECT_ROOT / "locales"
@@ -296,10 +297,14 @@ def matches_product_search(
     return bool(tokens) and all(tok in combined_folded for tok in tokens)
 
 
-def resolve_lang_precedence(url_search: Optional[str], stored_lang: Optional[str]) -> str:
+def resolve_lang_precedence(
+    url_search: Optional[str],
+    stored_lang: Optional[str],
+    default_lang: str = APP_DEFAULT_LANG,
+) -> str:
     """
     Resolve active UI language with explicit precedence:
-    URL query param (?lang=) > persisted store/localStorage > default 'vi'.
+    URL query param (?lang=) > persisted store/localStorage > default ('en' on first open).
     """
     if url_search:
         qs = parse_qs(url_search.lstrip("?"))
@@ -310,7 +315,7 @@ def resolve_lang_precedence(url_search: Optional[str], stored_lang: Optional[str
     if isinstance(stored_lang, str) and stored_lang.strip().lower() in SUPPORTED_LANGS:
         return stored_lang.strip().lower()
 
-    return DEFAULT_LANG
+    return normalize_lang(default_lang)
 
 
 def merge_query_params(

@@ -507,7 +507,7 @@ def register_global_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
     app.clientside_callback(
         """
         function(langVal, tabVal) {
-            var lang = (langVal === "en") ? "en" : "vi";
+            var lang = (langVal === "vi") ? "vi" : "en";
             var tab = tabVal || "m1";
             try {
                 if (document && document.documentElement) {

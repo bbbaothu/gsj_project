@@ -177,6 +177,101 @@ class TestDashM5Crm(unittest.TestCase):
             conn.commit()
             conn.close()
 
+    def test_m5_i18n_en_panel_vertical_kpi_pie_script_and_search(self):
+        """Phase 5 i18n: EN panel labels, vertical KPI stack, EN Pie chart hover, EN call script & bilingual search."""
+        from src.dash_app.pages.m5_crm import build_m5_panel
+        from src.dash_app.callbacks.m5_callbacks import render_m5_workspace
+
+        panel_en = build_m5_panel(is_active=True, lang="en")
+        txt_en = " ".join(_collect_text(panel_en))
+        for expected in (
+            "Customer Care & Maintenance Scheduling",
+            "30-Day Anti-Spam Guard",
+            "DUE FOR CALL TODAY",
+            "ROUTINE MAINTENANCE & FILTERS",
+            "ACCESSORIES & WARRANTY RENEWAL",
+            "SERVICE REVENUE & BOOKINGS",
+            "CUSTOMER & PRIORITY",
+            "Service Revenue Share (5 Care Groups)",
+            "CALL OPERATIONS PROFILE",
+            "Suggested Call Script (Anh Tam Electronics)",
+            "LOG CALL OUTCOME",
+            "Care Cycle & Anti-Spam Settings",
+        ):
+            self.assertIn(expected, txt_en, f"Missing EN label '{expected}' in M5 panel")
+
+        panel_repr = str(panel_en)
+        self.assertIn("kpi-header-row", panel_repr)
+        self.assertIn("kpi-value-row", panel_repr)
+        self.assertIn("flex-col items-start", panel_repr)
+
+        svc = CrmService(DB_PATH)
+        ws_en = render_m5_workspace(svc, rev_period_days=90, role="ROLE_OWNER", lang="en")
+        self.assertIn("CALLS DUE TODAY", ws_en["header_badge"])
+        self.assertIn("VND", ws_en["kpi_rev_main"])
+        self.assertIn("Anh Tam Electronics", ws_en["call_script"])
+        self.assertIn("Anh Tam Electronics", ws_en["zalo_zns"])
+        self.assertIn("Service Orders", ws_en["fig_service_pie"].data[0].hovertemplate or "")
+        self.assertIn("AC Maintenance", " ".join(ws_en["fig_service_pie"].data[0].labels))
+
+        # Bilingual search in M5 queue with EN product keyword
+        df_en_search = svc.get_care_queue_dataframe(search="Air Conditioner", include_cooldown=True)
+        self.assertFalse(df_en_search.empty, "Bilingual search for 'Air Conditioner' should return matching M5 customers")
+
+    def test_m5_i18n_en_service_messages_and_live_lang_sync_callback(self):
+        """Phase 5 i18n: EN error messages from CrmService and live Dash callback on_m5_lang_sync."""
+        from src.dash_app.callbacks.m5_callbacks import build_m5_static_i18n_updates, submit_m5_outcome
+        from src.app_dashboard import create_dash_app
+
+        svc = CrmService(DB_PATH)
+        df = svc.get_care_queue_dataframe(include_cooldown=False)
+        first = df.iloc[0]
+        res_missing = submit_m5_outcome(
+            svc,
+            customer_code=first["customer_code"],
+            product_code=first["product_code"],
+            serial_number=first["serial_number"],
+            trigger_type=first["trigger_type"],
+            outcome_ui="booked",
+            appointment_date=None,
+            time_slot=None,
+            technician_code=None,
+            lang="en",
+        )
+        self.assertFalse(res_missing["success"])
+        self.assertEqual(res_missing["error_code"], "ERR_MISSING_BOOKING")
+        self.assertIn("Appointment Date", res_missing["error"])
+
+        updates_en = build_m5_static_i18n_updates("en")
+        self.assertEqual(updates_en[0], "Customer Care & Maintenance Scheduling")
+
+        dash_app = create_dash_app()
+        target_key = None
+        target_meta = None
+        for cb_key, meta in dash_app.callback_map.items():
+            if "m5HeaderTitle.children" in cb_key:
+                target_key = cb_key
+                target_meta = meta
+                break
+        self.assertIsNotNone(target_key, "Callback updating m5HeaderTitle.children must be registered")
+
+        payload = {
+            "output": target_key,
+            "outputs": [
+                {"id": o.component_id, "property": o.component_property.split("@")[0]}
+                for o in target_meta["output"]
+            ],
+            "inputs": [{"id": "store-lang", "property": "data", "value": "en"}],
+            "changedPropIds": ["store-lang.data"],
+        }
+        client = dash_app.server.test_client()
+        resp = client.post("/_dash-update-component", json=payload)
+        self.assertEqual(resp.status_code, 200)
+        resp_map = resp.get_json().get("response", {})
+        self.assertEqual(resp_map["m5HeaderTitle"]["children"], "Customer Care & Maintenance Scheduling")
+        self.assertEqual(resp_map["m5ThCustomer"]["children"], "CUSTOMER & PRIORITY")
+        self.assertEqual(resp_map["m5SearchInput"]["placeholder"], "Search name, phone, product...")
+
 
 if __name__ == "__main__":
     unittest.main()

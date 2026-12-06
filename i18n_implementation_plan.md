@@ -17,7 +17,7 @@
 | **Phiên bản** | v1.1 — Implementation Plan (Đã cập nhật URL Precedence, Singleton Safety, VND Compact & Service Messages) |
 | **Đối tượng sử dụng** | Chủ cửa hàng điện máy địa phương (`ROLE_OWNER`) & Nhân viên bán hàng / Kỹ thuật (`ROLE_SALES`) |
 | **Phong cách ngôn ngữ** | Tiếng Anh chuẩn *Business & Operations Management* cho bán lẻ điện máy, súc tích, thực tế, không hàn lâm |
-| **Trạng thái** | Đang triển khai trên nhánh `feature/i18n-en` — **Đã xong Phase 0 & Phase 1 (Module 01)**; chờ xác nhận sang Phase 2 |
+| **Trạng thái** | Đang triển khai trên nhánh `feature/i18n-en` — **Đã xong Phase 0, Phase 1 (M1), Phase 2 (M2) & Phase 3 (M3)**; chờ xác nhận sang Phase 4 |
 
 ---
 
@@ -355,7 +355,7 @@ gsj_project/
 
 ---
 
-### Phase 2: Module 02 — Cảnh báo Tồn kho & Deadstock (`Inventory & Deadstock Alerts`)
+### Phase 2: Module 02 — Cảnh báo Tồn kho & Deadstock (`Inventory & Deadstock Alerts`) — ✅ HOÀN THÀNH
 
 - **Mục tiêu:** Dịch toàn bộ Module 02 gồm 2 sub-tab (*Cảnh báo bổ sung / Tồn kho thấp* và *Phân tích Deadstock & Đọng vốn*), bộ lọc leaf category `m2CategorySelect`, ô tìm kiếm `m2-search-input`, các KPI cards, biểu đồ Plotly, bảng cảnh báo, modal Snooze/Ghi chú lý do và các toast cảnh báo; xử lý `prevent_initial_call=True` ở `on_m2_refresh`.
 - **Files sẽ chỉnh sửa:**
@@ -375,7 +375,7 @@ gsj_project/
 
 ---
 
-### Phase 3: Module 03 — Xả hàng & Khuyến mãi (`Clearance & Promotions`)
+### Phase 3: Module 03 — Xả hàng & Khuyến mãi (`Clearance & Promotions`) — ✅ HOÀN THÀNH
 
 - **Mục tiêu:** Dịch Module 03 bao gồm KPI giải phóng vốn, bộ lọc nhóm ngành hàng, các thẻ chiến dịch xả hàng (`FACT_CLEARANCE_CAMPAIGNS`), ma trận so sánh giá với đối thủ thị trường (`EXT_MARKET_PRICES`), biểu đồ mô phỏng thu hồi vốn vs biên lợi nhuận, modal tạo/kích hoạt chiến dịch và modal xuất CSV/bảng giá khuyến mãi; xử lý `prevent_initial_call=True` ở `on_m3_refresh`.
 - **Files sẽ chỉnh sửa:**
@@ -395,7 +395,7 @@ gsj_project/
 
 ---
 
-### Phase 4: Module 04 — Dự báo & Đề xuất Nhập hàng (`Demand Forecast & Replenishment`)
+### Phase 4: Module 04 — Dự báo & Đề xuất Nhập hàng (`Demand Forecast & Replenishment`) — ✅ HOÀN THÀNH
 
 - **Mục tiêu:** Dịch Module 04 gồm bảng điều khiển dự báo nhu cầu theo mùa vụ (`SUMMER` / `YEAR_ROUND`), KPI nhu cầu & ngân sách nhập dự kiến, bộ tìm kiếm `m4SearchInput`, biểu đồ đường dự báo nhu cầu & điểm tái đặt hàng (ROP / Safety Stock), bảng đề xuất nhập theo NCC, danh sách đơn `PURCHASE_ORDERS` đang vận chuyển và modal tạo đơn PO mới.
 - **Files sẽ chỉnh sửa:**
@@ -414,7 +414,7 @@ gsj_project/
 
 ---
 
-### Phase 5: Module 05 — Chăm sóc Khách hàng & Bảo hành (`Customer Care & Warranty`)
+### Phase 5: Module 05 — Chăm sóc Khách hàng & Bảo hành (`Customer Care & Warranty`) — ✅ HOÀN THÀNH
 
 - **Mục tiêu:** Dịch Module 05 gồm 3 phân hệ/tab (*Hàng chờ CSKH & Bảo dưỡng định kỳ*, *Tra cứu Bảo hành theo Serial/Khách hàng*, *Lịch hẹn Lắp đặt & Kỹ thuật*), KPI cards, ô tìm kiếm `m5SearchInput`, modal ghi nhận tương tác CSKH (`SYS_CRM_INTERACTION_LOG`) và modal đặt/cập nhật lịch hẹn (`FACT_SERVICE_APPOINTMENTS`).
 - **Files sẽ chỉnh sửa:**
@@ -434,7 +434,7 @@ gsj_project/
 
 ---
 
-### Phase 6: Module 06 — Hiệu suất & Hoa hồng Kỹ thuật (`Technician Performance & Commission`)
+### Phase 6: Module 06 — Hiệu suất & Hoa hồng Kỹ thuật (`Technician Performance & Commission`) — ✅ HOÀN THÀNH
 
 - **Mục tiêu:** Dịch Module 06 gồm bộ lọc khoảng thời gian & nhân viên (`NV0001..NV0003`), KPI cards hiệu suất & hoa hồng, biểu đồ so sánh SLA & khối lượng lắp đặt theo kỹ thuật viên, biểu đồ phân bổ theo nhóm ngành hàng, bảng đối soát hoa hồng (`FACT_COMMISSION_LEDGER`), modal điều chỉnh/duyệt chi trả hoa hồng và kiểm soát hiển thị RBAC chặt chẽ.
 - **Files sẽ chỉnh sửa:**
