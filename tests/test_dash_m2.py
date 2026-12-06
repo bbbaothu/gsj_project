@@ -163,6 +163,117 @@ class TestDashM2Alerts(unittest.TestCase):
             conn.commit()
             conn.close()
 
+    def test_m2_i18n_en_panel_headers_leaf_categories_kpis_pie_and_rbac(self):
+        """Kiểm tra Module 2 chế độ EN: tiêu đề bảng, leaf category value gốc, KPI xếp dọc, Pie EN và RBAC."""
+        from src.dash_app.pages.m2_alerts import build_m2_filter_options
+
+        panel_en = build_m2_panel(self.services, active=True, role="ROLE_OWNER", lang="en")
+        overlays_en = build_m2_modals_and_drawer(lang="en")
+        panel_txt = _collect_text(panel_en)
+        overlay_txt = _collect_text(overlays_en)
+
+        for col_header in (
+            "PRODUCT & RACK LOCATION",
+            "ON HAND / TARGET",
+            "RUNWAY & SALES VELOCITY",
+            "LOCKED CAPITAL / RISK",
+            "ROOT CAUSE",
+            "RECOMMENDED ACTION",
+        ):
+            self.assertIn(col_header, panel_txt)
+
+        self.assertIn("Action Required Today", panel_txt)
+        self.assertIn("Snooze Inventory Alert", overlay_txt)
+        self.assertIn("Inventory Alert Threshold Settings", overlay_txt)
+
+        # Leaf category dropdown translates labels while keeping canonical Vietnamese filter values
+        opts = build_m2_filter_options(["LG", "Daikin"], ["Tivi LG", "Điều hòa Daikin"], lang="en")
+        cat_map = {o["value"]: o["label"] for o in opts["category"]}
+        self.assertEqual(cat_map["Tivi LG"], "LG TVs")
+        self.assertEqual(cat_map["Điều hòa Daikin"], "Daikin ACs")
+
+        # EN workspace KPIs, table & Pie chart preserve VND and vertical stacked KPI layout
+        ws_owner_en = render_m2_workspace(self.services, filter_key="all", role="ROLE_OWNER", lang="en")
+        kpi_str = str(ws_owner_en["kpi_cards"])
+        self.assertIn("kpi-value-row", kpi_str)
+        self.assertIn("M VND", kpi_str)
+        self.assertNotIn("tỷ", kpi_str)
+
+        rows_str = str(ws_owner_en["table_rows"])
+        self.assertIn('LG 55" 4K OLED Smart TV 55C3PSA', rows_str)
+        self.assertIn("LG TVs", rows_str)
+        self.assertIn("Rack A1", rows_str)
+
+        pie_fig = ws_owner_en["capital_fig"]
+        self.assertEqual(pie_fig.data[0].type, "pie")
+        self.assertIn('LG 55" OLED TV', list(pie_fig.data[0].labels))
+        self.assertIn("Locked Capital:", pie_fig.data[0].hovertemplate)
+
+        # ROLE_SALES masking in EN
+        ws_sales_en = render_m2_workspace(self.services, filter_key="all", role="ROLE_SALES", lang="en")
+        self.assertIn("****** VND", str(ws_sales_en["kpi_cards"]))
+        self.assertIn("****** VND", str(ws_sales_en["table_rows"]))
+        self.assertEqual(len(ws_sales_en["capital_fig"].data), 0)
+
+    def test_m2_i18n_en_bilingual_search_and_leaf_category_filter(self):
+        """Kiểm tra gõ tiếng Anh trong m2-search-input và lọc theo leaf category value gốc."""
+        ws_ac = render_m2_workspace(self.services, filter_key="all", search="Air Conditioner", role="ROLE_OWNER", lang="en")
+        ac_rows = str(ws_ac["table_rows"])
+        self.assertIn("ML-DK-FTKB25", ac_rows)
+        self.assertNotIn("TV-LG-55C3", ac_rows)
+
+        ws_cat = render_m2_workspace(self.services, filter_key="all", category_filter="Tivi LG", role="ROLE_OWNER", lang="en")
+        cat_rows = str(ws_cat["table_rows"])
+        self.assertIn("TV-LG-55C3", cat_rows)
+        self.assertNotIn("ML-DK-FTKB25", cat_rows)
+
+    def test_m2_i18n_en_drawer_snooze_messages_and_dash_callbacks(self):
+        """Kiểm tra Decision Drawer EN, thông báo lỗi/snooze EN từ AlertService và callback on_m2_lang_sync."""
+        import json
+        from src.app_dashboard import app, server
+
+        drawer_en = build_m2_drawer_body("TV-LG-55C3", self.services, role="ROLE_OWNER", lang="en")
+        self.assertEqual(drawer_en["name"], 'LG 55" 4K OLED Smart TV 55C3PSA')
+        self.assertIn("Locked Capital:", str(drawer_en["body"]))
+        self.assertIn("Clearance Advisor", drawer_en["cta_label"])
+
+        bad_en = submit_m2_snooze("TV-LG-55C3", 14, "short", self.services, role="ROLE_OWNER", lang="en")
+        self.assertFalse(bad_en["success"])
+        self.assertEqual(bad_en["error_code"], "ERR_ACT_003")
+        self.assertIn("10 characters", bad_en["error"])
+
+        unauth_en = submit_m2_snooze("TV-LG-55C3", 14, "Holding display unit for weekend promo", self.services, role="ROLE_SALES", lang="en")
+        self.assertFalse(unauth_en["success"])
+        self.assertEqual(unauth_en["error_code"], "ERR_UNAUTHORIZED")
+        self.assertIn("not authorized", unauth_en["error"])
+
+        # Live Dash callback on_m2_lang_sync responds HTTP 200 with EN headers & leaf category options
+        client = server.test_client()
+        m2_lang_key = next(k for k in app.callback_map if "m2ThProduct.children" in k)
+        m2_lang_outputs = [
+            {"id": item.split(".")[0], "property": item.split(".")[1].split("@")[0]}
+            for item in m2_lang_key.strip(".").split("...")
+        ]
+        resp = client.post(
+            "/_dash-update-component",
+            data=json.dumps(
+                {
+                    "output": m2_lang_key,
+                    "outputs": m2_lang_outputs,
+                    "inputs": [{"id": "store-lang", "property": "data", "value": "en"}],
+                    "changedPropIds": ["store-lang.data"],
+                    "state": [],
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.data.decode("utf-8"))
+        res_json = resp.get_json()["response"]
+        self.assertEqual(res_json["m2HeaderTitle"]["children"], "Action Required Today")
+        self.assertEqual(res_json["m2ThProduct"]["children"], "PRODUCT & RACK LOCATION")
+        cat_opts = {o["value"]: o["label"] for o in res_json["m2CategorySelect"]["options"]}
+        self.assertEqual(cat_opts["Tivi LG"], "LG TVs")
+
 
 if __name__ == "__main__":
     unittest.main()

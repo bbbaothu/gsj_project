@@ -174,6 +174,97 @@ class TestDashM6Performance(unittest.TestCase):
             conn_restore.commit()
             conn_restore.close()
 
+    def test_m6_i18n_en_panel_vertical_kpi_waterfall_attach_and_sales_mask(self):
+        """Phase 6 i18n: EN panel labels, vertical KPI stack, EN Waterfall/Attach charts, staff cards & ROLE_SALES mask."""
+        from src.dash_app.pages.m6_performance import build_m6_panel
+        from src.dash_app.callbacks.m6_callbacks import render_m6_workspace
+
+        panel_en = build_m6_panel(is_active=True, lang="en")
+        txt_en = " ".join(_collect_text(panel_en))
+        for expected in (
+            "Business Performance & Profit Waterfall",
+            "108 Cau Giay Store",
+            "TOTAL REVENUE & CAPITAL RECOVERY",
+            "CONSOLIDATED GROSS PROFIT",
+            "ACCESSORY & SERVICE SALES",
+            "AVG. CROSS-SELL ATTACH RATE",
+            "Gross Profit Waterfall Breakdown",
+            "Cross-Sell Attach Rate by Category",
+            "CATEGORY",
+            "Staff Performance & Cross-Sell Commissions",
+            "LIVE COMMISSION POLICY & RANKING CONTROLS",
+        ):
+            self.assertIn(expected, txt_en, f"Missing EN label '{expected}' in M6 panel")
+
+        panel_repr = str(panel_en)
+        self.assertIn("kpi-header-row", panel_repr)
+        self.assertIn("kpi-value-row", panel_repr)
+        self.assertIn("flex-col items-start", panel_repr)
+
+        svc = PerformanceService(DB_PATH)
+        ws_en = render_m6_workspace(svc, role="ROLE_OWNER", lang="en")
+        self.assertIn("actual invoices", ws_en["header_badge"])
+        self.assertIn("VND", ws_en["kpi_rev"])
+        self.assertIn("VND", ws_en["kpi_profit"])
+        self.assertIn("PAYOUT FUND:", ws_en["staff_fund_badge"])
+        self.assertIn("Core Appliances", list(ws_en["fig_waterfall"].data[0].x))
+        self.assertIn("NET GROSS PROFIT", list(ws_en["fig_waterfall"].data[0].x))
+        self.assertTrue(
+            any(cat in list(ws_en["fig_attach"].data[0].y) for cat in ("TVs", "Air Conditioners", "Refrigerators")),
+            "EN Attach-Rate chart should display translated category names",
+        )
+        staff_txt = " ".join(_collect_text(html.Div(ws_en["staff_cards"])))
+        self.assertIn("Commission:", staff_txt)
+
+        ws_sales_en = render_m6_workspace(svc, role="ROLE_SALES", lang="en")
+        self.assertEqual(ws_sales_en["kpi_profit"], "****** VND")
+        self.assertEqual(ws_sales_en["total_bonus_fund_display"], "****** VND")
+        self.assertEqual(len(ws_sales_en["fig_waterfall"].data), 0)
+
+    def test_m6_i18n_en_service_messages_and_live_lang_sync_callback(self):
+        """Phase 6 i18n: EN error messages from PerformanceService and live Dash callback on_m6_lang_sync."""
+        from src.dash_app.callbacks.m6_callbacks import (
+            build_m6_static_i18n_updates,
+            submit_m6_approve_commission,
+        )
+        from src.app_dashboard import create_dash_app
+
+        svc = PerformanceService(DB_PATH)
+        res_unauth = submit_m6_approve_commission(svc, employee_code="NV0003", role="ROLE_SALES", lang="en")
+        self.assertFalse(res_unauth["success"])
+        self.assertEqual(res_unauth["error_code"], "ERR_UNAUTHORIZED")
+        self.assertIn("Store Owner", res_unauth["error"])
+
+        updates_en = build_m6_static_i18n_updates("en")
+        self.assertEqual(updates_en[0], "Business Performance & Profit Waterfall")
+
+        dash_app = create_dash_app()
+        target_key = None
+        target_meta = None
+        for cb_key, meta in dash_app.callback_map.items():
+            if "m6HeaderTitle.children" in cb_key:
+                target_key = cb_key
+                target_meta = meta
+                break
+        self.assertIsNotNone(target_key, "Callback updating m6HeaderTitle.children must be registered")
+
+        payload = {
+            "output": target_key,
+            "outputs": [
+                {"id": o.component_id, "property": o.component_property.split("@")[0]}
+                for o in target_meta["output"]
+            ],
+            "inputs": [{"id": "store-lang", "property": "data", "value": "en"}],
+            "changedPropIds": ["store-lang.data"],
+        }
+        client = dash_app.server.test_client()
+        resp = client.post("/_dash-update-component", json=payload)
+        self.assertEqual(resp.status_code, 200)
+        resp_map = resp.get_json().get("response", {})
+        self.assertEqual(resp_map["m6HeaderTitle"]["children"], "Business Performance & Profit Waterfall")
+        self.assertEqual(resp_map["m6ThCat"]["children"], "CATEGORY")
+        self.assertEqual(resp_map["m6PeriodSelect"]["options"][0]["label"], "Oct–Nov 2026 (Actual Data)")
+
 
 if __name__ == "__main__":
     unittest.main()

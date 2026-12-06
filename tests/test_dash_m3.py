@@ -10,6 +10,7 @@ import unittest
 from src.services.clearance_service import ClearanceService
 from src.dash_app.pages.m3_clearance import build_m3_modals, build_m3_panel
 from src.dash_app.callbacks.m3_callbacks import (
+    build_m3_static_i18n_updates,
     render_m3_workspace,
     submit_m3_approve_campaign,
 )
@@ -163,6 +164,154 @@ class TestDashM3Clearance(unittest.TestCase):
             cleanup.execute("UPDATE DIM_PRODUCTS SET sale_price = ? WHERE product_code='TV-LG-55C3';", (orig_price,))
             cleanup.commit()
             cleanup.close()
+
+    def test_m3_i18n_en_panel_modals_and_vertical_kpi_layout(self):
+        """Phase 3 i18n: EN panel/modals headers, preset buttons, and vertical KPI stacking classes."""
+        panel_en = build_m3_panel(self.services, active=True, role="ROLE_OWNER", lang="en")
+        modals_en = build_m3_modals(lang="en")
+        txt_panel = _collect_text(panel_en)
+        txt_modals = _collect_text(modals_en)
+
+        for expected in (
+            "Clearance & Competitive Pricing",
+            "4 CLEARANCE SKUs",
+            "EST. CAPITAL RECOVERY",
+            "EXPECTED GROSS PROFIT",
+            "PRICE ADVANTAGE VS. MARKET",
+            "ACTIVE CLEARANCE CAMPAIGNS",
+            "1. SELECT CLEARANCE PROMOTION SCENARIO",
+            "2. MARKET PRICE RADAR",
+            "Price Positioning & Cost Floor",
+            "OPTIMAL CLEARANCE PRICE",
+            "System Strategic Insight",
+            "Default",
+            "Match Competitor",
+            "Cut Loss (-5% Cost)",
+        ):
+            self.assertIn(expected, txt_panel, f"Missing EN label '{expected}' in M3 panel")
+
+        for modal_lbl in (
+            "Red Clearance Shelf Price Tag Preview (A6)",
+            "CLEARANCE · CAPITAL RECOVERY",
+            "SPECIAL CLEARANCE PRICE",
+            "Tracked Clearance Campaigns",
+            "Close",
+        ):
+            self.assertIn(modal_lbl, txt_modals, f"Missing EN modal label '{modal_lbl}'")
+
+        # Ensure anti-clipping vertical KPI layout classes are present
+        panel_repr = str(panel_en)
+        self.assertIn("kpi-header-row", panel_repr)
+        self.assertIn("kpi-value-row", panel_repr)
+        self.assertIn("flex-col items-start", panel_repr)
+
+    def test_m3_i18n_en_workspace_tactics_simulator_radar_and_sales_mask(self):
+        """Phase 3 i18n: EN SKU cards, PA1-PA4 tactics, Simulator, Competitor Radar, offline fallback, and ROLE_SALES mask."""
+        ws_en = render_m3_workspace(
+            self.services,
+            sku="TV-LG-55C3",
+            tactic_code="PA2",
+            target_qty=10,
+            extra_disc=0.0,
+            role="ROLE_OWNER",
+            lang="en",
+        )
+        sku_html = str(ws_en["sku_cards"])
+        tactics_html = str(ws_en["tactic_cards"])
+        comp_html = str(ws_en["competitor_rows"])
+        ruler_html = str(ws_en["price_ruler"])
+        insight_html = str(ws_en["strategic_insight"])
+
+        self.assertIn("SELECTED", sku_html)
+        self.assertIn("LG 55\" 4K OLED Smart TV 55C3PSA", sku_html)
+        self.assertIn("Option 2: High-Margin Accessory Bundle", tactics_html)
+        self.assertIn("OPTIMAL", tactics_html)
+        self.assertIn("225.00M VND", ws_en["sim_capital"])
+        self.assertIn("VND", ws_en["kpi_recovery"])
+        self.assertIn("VND", ws_en["suggested_price_text"])
+        self.assertIn("Dien May Xanh (DMX)", comp_html)
+        self.assertIn("Price Positioning & Cost Floor", ruler_html)
+        self.assertIn("System Strategic Insight", insight_html)
+        self.assertIn("Option 2 (Wall Mount + Install Bundle)", insight_html)
+
+        # Offline fallback EN
+        ws_off_en = render_m3_workspace(self.services, sku="TV-LG-55C3", offline_mode=True, role="ROLE_OWNER", lang="en")
+        self.assertEqual(ws_off_en["err003_style"]["display"], "flex")
+        self.assertIn("Internal Ref.", str(ws_off_en["competitor_rows"]))
+        self.assertIn("offline", str(ws_off_en["competitor_rows"]).lower())
+
+        # ROLE_SALES masking in EN
+        ws_sales_en = render_m3_workspace(
+            self.services, sku="TV-LG-55C3", tactic_code="PA2", target_qty=10, role="ROLE_SALES", lang="en"
+        )
+        self.assertEqual(ws_sales_en["kpi_recovery"], "****** VND")
+        self.assertEqual(ws_sales_en["sim_capital"], "****** VND")
+        self.assertEqual(ws_sales_en["sim_net_profit"], "****** VND")
+        self.assertEqual(ws_sales_en["kpi_roi_badge"], "Restricted")
+
+    def test_m3_i18n_en_approve_campaign_messages(self):
+        """Phase 3 i18n: EN error & success messages from ClearanceService.approve_clearance_campaign."""
+        bad_en = submit_m3_approve_campaign(
+            "TV-LG-55C3", "PA1", 10, 21_000_000, self.services, role="ROLE_SALES", lang="en"
+        )
+        self.assertFalse(bad_en["success"])
+        self.assertEqual(bad_en["error_code"], "ERR_CLR_001")
+        self.assertIn("Store Owner", bad_en["error"])
+
+        conn = self.services["clearance"]._get_connection()
+        orig_price = conn.execute("SELECT sale_price FROM DIM_PRODUCTS WHERE product_code='TV-LG-55C3';").fetchone()[0]
+        conn.close()
+        cid = None
+        try:
+            ok_en = submit_m3_approve_campaign(
+                "TV-LG-55C3", "PA2", 10, 26_990_000, self.services, role="ROLE_OWNER", lang="en"
+            )
+            self.assertTrue(ok_en["success"])
+            self.assertIn("Approved clearance campaign", ok_en["message"])
+            self.assertIn("VND", ok_en["message"])
+            cid = ok_en["campaign_id"]
+        finally:
+            cleanup = self.services["clearance"]._get_connection()
+            if cid is not None:
+                cleanup.execute("DELETE FROM FACT_CLEARANCE_CAMPAIGNS WHERE campaign_id = ?;", (cid,))
+            cleanup.execute("UPDATE DIM_PRODUCTS SET sale_price = ? WHERE product_code='TV-LG-55C3';", (orig_price,))
+            cleanup.commit()
+            cleanup.close()
+
+    def test_m3_live_lang_sync_callback_updates_static_labels(self):
+        """Phase 3 i18n: Live Dash callback on_m3_lang_sync responds with EN labels on store-lang='en'."""
+        from src.app_dashboard import create_dash_app
+
+        updates_en = build_m3_static_i18n_updates("en")
+        self.assertEqual(updates_en[0], "Clearance & Competitive Pricing")
+
+        dash_app = create_dash_app()
+        target_key = None
+        target_meta = None
+        for cb_key, meta in dash_app.callback_map.items():
+            if "m3HeaderTitle.children" in cb_key:
+                target_key = cb_key
+                target_meta = meta
+                break
+        self.assertIsNotNone(target_key, "Callback updating m3HeaderTitle.children must be registered")
+
+        payload = {
+            "output": target_key,
+            "outputs": [
+                {"id": o.component_id, "property": o.component_property.split("@")[0]}
+                for o in target_meta["output"]
+            ],
+            "inputs": [{"id": "store-lang", "property": "data", "value": "en"}],
+            "changedPropIds": ["store-lang.data"],
+        }
+        client = dash_app.server.test_client()
+        resp = client.post("/_dash-update-component", json=payload)
+        self.assertEqual(resp.status_code, 200)
+        data = resp.get_json()
+        resp_map = data.get("response", {})
+        self.assertEqual(resp_map["m3HeaderTitle"]["children"], "Clearance & Competitive Pricing")
+        self.assertEqual(resp_map["m3TacticsSectionTitle"]["children"], "1. SELECT CLEARANCE PROMOTION SCENARIO")
+        self.assertEqual(resp_map["m3RadarTitle"]["children"], "2. MARKET PRICE RADAR")
 
 
 if __name__ == "__main__":

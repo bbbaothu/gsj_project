@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Sense — Khung Điều Hướng Đồng Bộ Toàn Ứng Dụng</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .sidebar-transition { transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex bg-slate-50 text-slate-900">
+
+  <!-- ===================================================================== -->
+  <!-- 1. SIDEBAR BÊN TRÁI (216px -> THU GỌN 68px, ĐỒNG NHẤT CỠ CHỮ 13px)     -->
+  <!-- ===================================================================== -->
+  <aside id="appSidebar" class="sidebar-transition w-[216px] shrink-0 bg-white border-r border-slate-200/90 flex flex-col justify-between h-full select-none z-30">
+    
+    <!-- Brand Header + Nút thu gọn Sidebar -->
+    <div>
+      <div class="h-14 px-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <a href="#" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+            </svg>
+          </div>
+          <div class="sidebar-label min-w-0">
+            <div class="text-[14px] font-bold tracking-tight text-slate-900 leading-none">Stock Sense</div>
+            <div class="text-[11px] text-slate-400 font-medium mt-1 truncate">Quản lý kho điện máy</div>
+          </div>
+        </a>
+
+        <button onclick="toggleSidebar()" title="Thu gọn / Mở rộng thanh điều hướng" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0">
+          <svg id="collapseIcon" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Danh sách Menu chính (Bỏ đánh số 1..6, Việt hóa 100% badges) -->
+      <nav class="p-2.5 space-y-5 overflow-y-auto no-scrollbar">
+        
+        <!-- Nhóm 1: Vận hành kho & Dòng tiền -->
+        <div>
+          <div class="sidebar-label px-2.5 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Vận hành kho &amp; Dòng tiền
+          </div>
+          <ul class="space-y-1 text-[13px]">
+            <li>
+              <button onclick="switchModule(this, 'Tổng quan kho')" class="nav-item active w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg font-semibold bg-blue-50/90 text-blue-700 border-l-[3px] border-blue-600 transition">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                  <span class="sidebar-label truncate">Tổng quan kho</span>
+                </span>
+              </button>
+            </li>
+
+            <li>
+              <button onclick="switchModule(this, 'Cần xử lý hôm nay')" class="nav-item w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                  <span class="sidebar-label truncate">Cần xử lý hôm nay</span>
+                </span>
+                <span class="sidebar-label px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white tabular-nums shrink-0">8</span>
+              </button>
+            </li>
+
+            <li>
+              <button onclick="switchModule(this, 'Gợi ý xả hàng')" class="nav-item w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/></svg>
+                  <span class="sidebar-label truncate">Gợi ý xả hàng</span>
+                </span>
+                <span class="sidebar-label px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 tabular-nums shrink-0">4 mã</span>
+              </button>
+            </li>
+
+            <li>
+              <button onclick="switchModule(this, 'Gợi ý nhập hàng')" class="nav-item w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                  <span class="sidebar-label truncate">Gợi ý nhập hàng</span>
+                </span>
+                <span class="sidebar-label px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-700 tabular-nums shrink-0">4 đơn</span>
+              </button>
+            </li>
+
+            <li>
+              <button onclick="switchModule(this, 'Chăm sóc khách hàng')" class="nav-item w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                  <span class="sidebar-label truncate">Chăm sóc khách hàng</span>
+                </span>
+                <span class="sidebar-label px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-700 tabular-nums shrink-0">18</span>
+              </button>
+            </li>
+
+            <li>
+              <button onclick="switchModule(this, 'Hiệu quả kinh doanh')" class="nav-item w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                  <span class="sidebar-label truncate">Hiệu quả kinh doanh</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Nhóm 2: Quản lý nghiệp vụ (Đồng nhất cỡ chữ 13px & chiều cao với Nhóm 1) -->
+        <div class="pt-3 border-t border-slate-100">
+          <div class="sidebar-label px-2.5 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Quản lý nghiệp vụ
+          </div>
+          <ul class="space-y-1 text-[13px]">
+            <li>
+              <button onclick="switchModule(this, 'Đối soát Serial / IMEI')" class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition">
+                <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                <span class="sidebar-label truncate">Đối soát Serial / IMEI</span>
+              </button>
+            </li>
+
+            <li>
+              <button onclick="switchModule(this, 'Đơn nhập hàng & Giữ cọc')" class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition">
+                <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <span class="sidebar-label truncate">Đơn nhập &amp; Giữ cọc</span>
+              </button>
+            </li>
+
+            <li>
+              <button onclick="switchModule(this, 'Thiết lập định mức')" class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition">
+                <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span class="sidebar-label truncate">Thiết lập định mức</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+
+    <!-- Chân Sidebar: Thẻ trạng thái đồng bộ KiotViet thanh lịch (Thay nút đen nặng nề) -->
+    <div class="p-2.5 border-t border-slate-100">
+      <div class="p-2.5 rounded-xl bg-slate-100/80 border border-slate-200/70 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <div class="sidebar-label min-w-0">
+            <div class="text-[11px] font-semibold text-slate-800 truncate">Đồng bộ KiotViet</div>
+            <div id="syncTimeText" class="text-[10px] text-slate-500 truncate">Vừa xong · 00:32</div>
+          </div>
+        </div>
+        <button onclick="syncKiotViet()" title="Đồng bộ dữ liệu ngay" class="p-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/90 shadow-2xs transition shrink-0">
+          <svg id="syncSpinIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- 2. KHUNG BÊN PHẢI: TOPBAR (56px) + VÙNG NỘI DUNG CHÍNH                -->
+  <!-- ===================================================================== -->
+  <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+
+    <!-- TOPBAR TRÊN CÙNG (GỌN, SÁNG, ĐỒNG BỘ THUẬT NGỮ TOÀN HỆ THỐNG) -->
+    <header class="h-14 bg-white border-b border-slate-200/90 px-5 flex items-center justify-between gap-4 shrink-0 z-20">
+      
+      <!-- Trái: Bộ chọn Chi nhánh & Kho -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-xs cursor-pointer transition">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span class="font-bold text-slate-900">Điện Máy Anh Tâm</span>
+          <span class="text-slate-400">·</span>
+          <select id="branchSelect" onchange="showToast('Đã chuyển kho làm việc sang: ' + this.value)" class="bg-transparent font-medium text-slate-600 focus:outline-none cursor-pointer">
+            <option value="Kho Tổng 108 Cầu Giấy (CN01)">Kho Tổng 108 Cầu Giấy (CN01)</option>
+            <option value="Chi nhánh 215 Xuân Thủy (CN02)">Chi nhánh 215 Xuân Thủy (CN02)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Giữa: Nút Tra cứu nhanh Serial / Hóa đơn (Ctrl+K) - Không trùng thanh lọc bảng -->
+      <button onclick="openQuickSearch()" class="hidden md:inline-flex items-center justify-between gap-6 px-3.5 py-1.5 rounded-lg bg-slate-100/80 hover:bg-slate-100 border border-slate-200/80 text-xs text-slate-500 transition min-w-[270px]">
+        <span class="inline-flex items-center gap-2">
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <span>Tra cứu nhanh Serial, Hóa đơn...</span>
+        </span>
+        <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold text-slate-500">Ctrl K</kbd>
+      </button>
+
+      <!-- Phải: Chuyển vai trò (Chủ cửa hàng / Bán hàng) + Chuông + Tài khoản -->
+      <div class="flex items-center gap-3 shrink-0">
+        <!-- Segmented Control Phân quyền RBAC đồng bộ 6 module -->
+        <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80 text-xs">
+          <button id="topOwnerBtn" onclick="setAppRole('OWNER')" class="px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-2xs transition">
+            Chủ cửa hàng (Xem vốn)
+          </button>
+          <button id="topSalesBtn" onclick="setAppRole('SALES')" class="px-2.5 py-1 rounded-md font-medium text-slate-500 hover:text-slate-900 transition">
+            Bán hàng (Ẩn vốn)
+          </button>
+        </div>
+
+        <!-- Nút Thông báo -->
+        <button onclick="showToast('Có 8 cảnh báo tồn kho & đứt hàng cần xử lý hôm nay')" class="relative p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-600 ring-2 ring-white"></span>
+        </button>
+
+        <span class="h-5 w-px bg-slate-200"></span>
+
+        <!-- Hồ sơ Chủ cửa hàng -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center">
+            AT
+          </div>
+          <div class="hidden sm:block leading-tight">
+            <div class="text-xs font-bold text-slate-900">Nguyễn Anh Tâm</div>
+            <div id="userRoleSubtitle" class="text-[11px] text-slate-500">Chủ cửa hàng</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- VÙNG NỘI DUNG CHÍNH (KHÔNG CÒN BỊ CẮT CỘT HÀNH ĐỘNG BÊN PHẢI) -->
+    <main class="flex-1 overflow-y-auto p-5">
+      <div class="max-w-[1440px] mx-auto space-y-5">
+
+        <!-- 4 Thẻ KPI chuẩn quy tắc 3 dòng (Sửa câu "83% đang kẹt & giữ" gây hiểu nhầm) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          <!-- Thẻ 1 -->
+          <div class="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-bold uppercase tracking-wider text-slate-500 text-[11px]">TỔNG VỐN KHO</span>
+              <span class="text-slate-400">16 mã · 94 máy</span>
+            </div>
+            <div class="flex items-baseline gap-2 mb-2.5">
+              <span class="text-2xl font-bold text-slate-900 tabular-nums role-money" data-val="1,30 tỷ">1,30 tỷ</span>
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700">17% luân chuyển tốt</span>
+            </div>
+            <!-- Thanh cơ cấu 3 màu -->
+            <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden flex mb-2">
+              <div class="bg-rose-500 h-full" style="width: 72%"></div>
+              <div class="bg-amber-400 h-full" style="width: 11%"></div>
+              <div class="bg-emerald-500 h-full" style="width: 17%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Đọng 72%</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Giữ cọc 11%</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Tốt 17%</span>
+            </div>
+          </div>
+
+          <!-- Thẻ 2 -->
+          <div class="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs">
+              <span class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-500 text-[11px]">
+                <span class="w-2 h-2 rounded-full bg-rose-500"></span>VỐN CHÔN &gt; 60 NGÀY
+              </span>
+              <span class="text-slate-400">4 mã · 64 máy</span>
+            </div>
+            <div class="flex items-baseline gap-2 my-1">
+              <span class="text-2xl font-bold text-rose-600 tabular-nums role-money" data-val="929,6 tr">929,6 tr</span>
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700">Chiếm 71,7% vốn</span>
+            </div>
+            <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
+              <span class="text-slate-500">Tiền nằm im vượt định mức</span>
+              <span class="font-semibold text-rose-600 cursor-pointer hover:underline">Xả thu vốn →</span>
+            </div>
+          </div>
+
+          <!-- Thẻ 3 -->
+          <div class="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs">
+              <span class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-500 text-[11px]">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>ĐƠN GIỮ QUÁ HẠN
+              </span>
+              <span class="text-slate-400">Khóa 16% số máy</span>
+            </div>
+            <div class="flex items-baseline gap-2 my-1">
+              <span class="text-2xl font-bold text-amber-600 tabular-nums">4 đơn</span>
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 role-money" data-val="Kẹt 58,0 tr">Kẹt 58,0 tr</span>
+            </div>
+            <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
+              <span class="text-slate-500">Tổng 12 đơn giữ (15 máy)</span>
+              <span class="font-semibold text-amber-700 cursor-pointer hover:underline">Xử lý 4 đơn →</span>
+            </div>
+          </div>
+
+          <!-- Thẻ 4 -->
+          <div class="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs">
+              <span class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-500 text-[11px]">
+                <span class="w-2 h-2 rounded-full bg-blue-600"></span>SẮP HẾT · CHƯA ĐẶT NHẬP
+              </span>
+              <span class="text-rose-600 font-semibold">Mất 19,5 tr/ngày</span>
+            </div>
+            <div class="flex items-baseline gap-2 my-1">
+              <span class="text-2xl font-bold text-slate-900 tabular-nums">2 mã trống</span>
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700">+2 xe đang về</span>
+            </div>
+            <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
+              <span class="text-slate-500">Hàng bán chạy sắp đứt kho</span>
+              <span class="font-semibold text-blue-600 cursor-pointer hover:underline">Nhập bù gấp →</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bảng Dữ Liệu Tồn Kho: Cột HÀNH ĐỘNG hiển thị đầy đủ 100% không bị tràn -->
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-1.5 flex-wrap text-xs">
+              <span class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 text-white">Tất cả 6</span>
+              <span class="px-3 py-1.5 rounded-lg font-medium bg-slate-50 text-slate-600 border border-slate-200">Đọng vốn &amp; Vượt trần 4</span>
+              <span class="px-3 py-1.5 rounded-lg font-medium bg-slate-50 text-slate-600 border border-slate-200">Sắp hết 2</span>
+              <span class="px-3 py-1.5 rounded-lg font-medium bg-slate-50 text-slate-600 border border-slate-200">Có đơn giữ 3</span>
+              <span class="px-3 py-1.5 rounded-lg font-medium bg-slate-50 text-slate-600 border border-slate-200">Xe đang về 2</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <input type="text" placeholder="Tìm tên, model, SKU, kệ..." class="px-3 py-1.5 w-52 rounded-lg bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none" />
+              <button class="px-3 py-1.5 rounded-lg font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">Lọc thêm</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3 pl-4 pr-3">SẢN PHẨM &amp; MÃ KỆ</th>
+                  <th class="py-3 px-2.5 text-center">TỒN</th>
+                  <th class="py-3 px-2.5 text-center">GIỮ</th>
+                  <th class="py-3 px-2.5 text-center">BÁN NGAY</th>
+                  <th class="py-3 px-2.5 text-center">ĐANG VỀ</th>
+                  <th class="py-3 px-3">SỨC KHỎE TỒN KHO</th>
+                  <th class="py-3 px-3 text-right">VỐN TỒN</th>
+                  <th class="py-3 pl-3 pr-4 text-right">HÀNH ĐỘNG</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 tabular-nums">
+                <tr class="hover:bg-slate-50/80 transition">
+                  <td class="py-3.5 pl-4 pr-3">
+                    <div class="font-semibold text-slate-900">Smart Tivi OLED LG 4K 55 inch 55C3PSA</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">TV-LG-55C3 · Kệ A1</div>
+                  </td>
+                  <td class="py-3.5 px-2.5 text-center text-slate-500 font-medium">20</td>
+                  <td class="py-3.5 px-2.5 text-center text-amber-600 font-semibold">2</td>
+                  <td class="py-3.5 px-2.5 text-center font-bold text-slate-900">18</td>
+                  <td class="py-3.5 px-2.5 text-center text-slate-300">0</td>
+                  <td class="py-3.5 px-3">
+                    <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Vượt định mức 200%</span>
+                    <div class="text-[11px] text-slate-500 mt-1">Có 1 đơn giữ quá hạn chưa giao</div>
+                  </td>
+                  <td class="py-3.5 px-3 text-right">
+                    <div class="font-bold text-slate-900 role-money" data-val="450,0 tr">450,0 tr</div>
+                    <div class="text-[11px] text-slate-400 role-money" data-val="22,5 tr/chiếc">22,5 tr/chiếc</div>
+                  </td>
+                  <td class="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1.5">
+                      <button class="px-2.5 py-1.5 rounded-lg font-semibold bg-amber-50 hover:bg-amber-500 text-amber-800 hover:text-white border border-amber-200 transition">Xả tồn</button>
+                      <button title="Xem chi tiết Serial" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 border border-slate-200 transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-slate-50/80 transition">
+                  <td class="py-3.5 pl-4 pr-3">
+                    <div class="font-semibold text-slate-900">Điều hòa Daikin Inverter 1HP FTKB25WAVMV <span class="ml-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">BÁN CHẠY</span></div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">ML-DK-FTKB25 · Kệ B2</div>
+                  </td>
+                  <td class="py-3.5 px-2.5 text-center text-slate-500 font-medium">2</td>
+                  <td class="py-3.5 px-2.5 text-center text-slate-300">0</td>
+                  <td class="py-3.5 px-2.5 text-center font-bold text-rose-600">2</td>
+                  <td class="py-3.5 px-2.5 text-center text-slate-300">0</td>
+                  <td class="py-3.5 px-3">
+                    <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Cảnh báo đứt hàng</span>
+                    <div class="text-[11px] text-slate-500 mt-1">Chỉ đủ bán 1,8 ngày · Chưa đặt nhập</div>
+                  </td>
+                  <td class="py-3.5 px-3 text-right">
+                    <div class="font-bold text-slate-900 role-money" data-val="17,2 tr">17,2 tr</div>
+                    <div class="text-[11px] text-slate-400 role-money" data-val="8,6 tr/bộ">8,6 tr/bộ</div>
+                  </td>
+                  <td class="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1.5">
+                      <button class="px-2.5 py-1.5 rounded-lg font-semibold bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 transition">Nhập gấp</button>
+                      <button title="Xem chi tiết Serial" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 border border-slate-200 transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL TRA CỨU NHANH (CTRL + K) -->
+  <div id="quickSearchModal" onclick="if(event.target===this) closeQuickSearch()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-50 hidden items-start justify-center pt-24 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-3.5 border-b border-slate-100 flex items-center gap-2.5">
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input id="quickSearchInput" type="text" placeholder="Gõ số Serial / IMEI, mã hóa đơn hoặc tên khách hàng..." class="w-full text-xs focus:outline-none" />
+        <button onclick="closeQuickSearch()" class="text-xs text-slate-400 hover:text-slate-700 px-1.5 py-0.5 rounded bg-slate-100">ESC</button>
+      </div>
+      <div class="p-3 text-xs text-slate-500 space-y-1">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 pb-1">Gợi ý tra cứu nhanh</div>
+        <div class="px-2.5 py-2 rounded-lg hover:bg-slate-50 cursor-pointer flex justify-between">
+          <span><strong>SN-1061</strong> · ĐH Daikin Inverter 1HP FTKB25</span>
+          <span class="text-emerald-600 font-medium">Đã bán · Anh Hoàng Hải Phúc</span>
+        </div>
+        <div class="px-2.5 py-2 rounded-lg hover:bg-slate-50 cursor-pointer flex justify-between">
+          <span><strong>#NH-8821</strong> · Đơn nhập 15 Tủ đông Sanaky</span>
+          <span class="text-blue-600 font-medium">Xe về lúc 16:30 hôm nay</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    let sidebarCollapsed = false;
+
+    function toggleSidebar() {
+      sidebarCollapsed = !sidebarCollapsed;
+      const sidebar = document.getElementById('appSidebar');
+      const icon = document.getElementById('collapseIcon');
+      const labels = document.querySelectorAll('.sidebar-label');
+
+      if (sidebarCollapsed) {
+        sidebar.classList.remove('w-[216px]');
+        sidebar.classList.add('w-[68px]');
+        icon.classList.add('rotate-180');
+        labels.forEach(el => el.classList.add('hidden'));
+      } else {
+        sidebar.classList.remove('w-[68px]');
+        sidebar.classList.add('w-[216px]');
+        icon.classList.remove('rotate-180');
+        labels.forEach(el => el.classList.remove('hidden'));
+      }
+    }
+
+    function switchModule(btn, title) {
+      document.querySelectorAll('.nav-item').forEach(el => {
+        el.className = 'nav-item w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition';
+      });
+      btn.className = 'nav-item active w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg font-semibold bg-blue-50/90 text-blue-700 border-l-[3px] border-blue-600 transition';
+      showToast('Đang mở phân hệ: ' + title);
+    }
+
+    function setAppRole(role) {
+      const ownerBtn = document.getElementById('topOwnerBtn');
+      const salesBtn = document.getElementById('topSalesBtn');
+      const sub = document.getElementById('userRoleSubtitle');
+      const moneys = document.querySelectorAll('.role-money');
+
+      if (role === 'OWNER') {
+        ownerBtn.className = 'px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-2xs transition';
+        salesBtn.className = 'px-2.5 py-1 rounded-md font-medium text-slate-500 hover:text-slate-900 transition';
+        sub.textContent = 'Chủ cửa hàng';
+        moneys.forEach(el => el.textContent = el.dataset.val);
+        showToast('Góc nhìn Chủ cửa hàng: Hiển thị đầy đủ giá vốn & lợi nhuận');
+      } else {
+        salesBtn.className = 'px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-2xs transition';
+        ownerBtn.className = 'px-2.5 py-1 rounded-md font-medium text-slate-500 hover:text-slate-900 transition';
+        sub.textContent = 'Nhân viên bán hàng';
+        moneys.forEach(el => el.textContent = '****** đ');
+        showToast('Góc nhìn Bán hàng: Đã tự động ẩn toàn bộ số liệu Giá vốn');
+      }
+    }
+
+    function syncKiotViet() {
+      const icon = document.getElementById('syncSpinIcon');
+      icon.classList.add('animate-spin');
+      setTimeout(() => {
+        icon.classList.remove('animate-spin');
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        document.getElementById('syncTimeText').textContent = `Vừa xong · ${hh}:${mm}`;
+        showToast('Đã đồng bộ tồn kho & đơn hàng mới nhất từ KiotViet');
+      }, 700);
+    }
+
+    function openQuickSearch() {
+      const modal = document.getElementById('quickSearchModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('quickSearchInput').focus(), 50);
+    }
+
+    function closeQuickSearch() {
+      const modal = document.getElementById('quickSearchModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openQuickSearch();
+      } else if (e.key === 'Escape') {
+        closeQuickSearch();
+      }
+    });
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 2800);
+    }
+  </script>
+</body>
+</html>

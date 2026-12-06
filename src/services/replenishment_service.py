@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 import pandas as pd
 
 from src.services.base_service import BaseService
+from src.utils.i18n import DEFAULT_LANG, normalize_lang, t
 
 
 class ReplenishmentService(BaseService):
@@ -243,20 +244,22 @@ class ReplenishmentService(BaseService):
         selected_items: List[Dict[str, Any]],
         role: str = "ROLE_OWNER",
         ref_date: str = DEFAULT_REF_DATE,
+        lang: str = DEFAULT_LANG,
     ) -> Dict[str, Any]:
         """FR-REP-06: Sinh đơn mua hàng PO vào PURCHASE_ORDERS và PO_ITEMS theo từng Nhà cung cấp."""
+        norm_lang = normalize_lang(lang)
         if role == "ROLE_SALES":
             return {
                 "success": False,
                 "error_code": "ERR_UNAUTHORIZED",
-                "error": "Nhân viên bán hàng không có quyền ký duyệt tạo đơn nhập hàng PO.",
+                "error": t("m4.service.err_unauthorized", norm_lang),
             }
         groups = self.preview_po_grouping(selected_items)
         if not groups:
             return {
                 "success": False,
                 "error_code": "ERR_EMPTY_PO",
-                "error": "Chưa có SKU nào có số lượng nhập > 0 để tạo đơn PO.",
+                "error": t("m4.service.err_empty_po", norm_lang),
             }
 
         conn = self._get_connection()
@@ -312,7 +315,12 @@ class ReplenishmentService(BaseService):
             "success": True,
             "created_po_codes": created_codes,
             "po_count": len(created_codes),
-            "message": f"Đã tạo thành công {len(created_codes)} đơn đặt hàng PO ({', '.join(created_codes)}) gửi Nhà phân phối.",
+            "message": t(
+                "m4.service.created_ok",
+                norm_lang,
+                count=len(created_codes),
+                codes=", ".join(created_codes),
+            ),
         }
 
     def export_po_groups_csv(self, groups: List[Dict[str, Any]]) -> bytes:

@@ -1,0 +1,66 @@
+{
+  "DV-LAPDAT-ML": {
+    "full": "Standard AC Installation Service",
+    "short": "Std AC Install"
+  },
+  "DV-TREO-TV": {
+    "full": "On-Site TV Wall-Mount Installation",
+    "short": "TV Mount Service"
+  },
+  "MG-LG-FV1409": {
+    "full": "LG AI DD Inverter Washer 9kg FV1409S4W",
+    "short": "LG Washer 9kg"
+  },
+  "MG-TB-85K": {
+    "full": "Toshiba Top-Load Washer 8.5kg AW-K905DV",
+    "short": "Toshiba Washer 8.5kg"
+  },
+  "ML-CS-TC09": {
+    "full": "Casper Inverter AC 1 HP TC-09IS35",
+    "short": "Casper AC 1HP"
+  },
+  "ML-DK-FTKB25": {
+    "full": "Daikin Inverter AC 1 HP FTKB25WAVMV",
+    "short": "Daikin AC 1HP"
+  },
+  "ML-PN-XPU12": {
+    "full": "Panasonic Inverter AC 1.5 HP XPU12XKH-8",
+    "short": "Panasonic AC 1.5HP"
+  },
+  "PK-GIATREO-55": {
+    "full": "Heavy-Duty Tilting TV Wall Mount 43–65\"",
+    "short": "TV Mount 43-65\""
+  },
+  "PK-ONGDONG-M": {
+    "full": "Insulated Thai Copper AC Pipe (per meter)",
+    "short": "Copper Pipe (m)"
+  },
+  "TL-AQ-180L": {
+    "full": "Aqua Refrigerator 180L AQR-T220FA",
+    "short": "Aqua Fridge 180L"
+  },
+  "TL-PN-322L": {
+    "full": "Panasonic Inverter Fridge 322L NR-BC360",
+    "short": "Pana Fridge 322L"
+  },
+  "TL-SS-647L": {
+    "full": "Samsung Side-by-Side Fridge 647L RS62R",
+    "short": "Samsung Fridge 647L"
+  },
+  "TV-CS-43FG6": {
+    "full": "Casper 43\" Full HD Smart TV 43FG610",
+    "short": "Casper 43\" FHD TV"
+  },
+  "TV-LG-55C3": {
+    "full": "LG 55\" 4K OLED Smart TV 55C3PSA",
+    "short": "LG 55\" OLED TV"
+  },
+  "TV-SN-55X80K": {
+    "full": "Sony 55\" 4K Smart TV KD-55X80K",
+    "short": "Sony 55\" 4K TV"
+  },
+  "TV-SS-55AU7": {
+    "full": "Samsung 55\" 4K Smart TV 55AU7002",
+    "short": "Samsung 55\" 4K TV"
+  }
+}

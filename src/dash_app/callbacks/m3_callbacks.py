@@ -3,7 +3,7 @@ Callbacks Module 03 (Parity V2): Khớp 100% Ảnh 2 —
 Inline Cashflow Bar trên PA1-PA4 (bỏ m3-tactic-chart), Simulator Presets, Price Ruler,
 Radar Giả lập mất mạng (ERR_CLR_003), Sync Giá Gợi ý & Nhận định chiến lược từ Hệ thống.
 """
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import dash
 from dash import ALL, Input, Output, State, html
 
@@ -12,51 +12,103 @@ from src.dash_app.components.layout_shell import (
     get_brand_badge_class,
     get_short_product_name,
 )
+from src.utils.i18n import (
+    DEFAULT_LANG,
+    format_currency_vnd,
+    normalize_lang,
+    t,
+    t_category,
+    t_competitor,
+    t_product_name,
+    t_promo,
+    t_status,
+)
 
 
-def _format_tr(val: Optional[float], role: str = "ROLE_OWNER", signed: bool = False) -> str:
+def _format_tr(
+    val: Optional[float],
+    role: str = "ROLE_OWNER",
+    signed: bool = False,
+    lang: str = DEFAULT_LANG,
+) -> str:
+    norm_lang = normalize_lang(lang)
     if role == "ROLE_SALES" or val is None:
-        return "****** đ"
+        return t("common.masked_currency", norm_lang)
     n = float(val)
     prefix = "+" if (signed and n > 0) else ("-" if n < 0 else "")
+    if norm_lang == "en":
+        return f"{prefix}{abs(n) / 1e6:,.2f}M VND"
     return f"{prefix}{abs(n) / 1e6:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " tr"
 
 
-def _build_strategic_insight(cand: Dict[str, Any], best_tactic: Dict[str, Any], role: str) -> html.Div:
+def _localize_tactic(tac: Dict[str, Any], category_group: str, lang: str) -> Tuple[str, str]:
+    code = tac.get("tactic_code", "")
+    cat_low = (category_group or "").lower()
+    if code == "PA1":
+        return t("m3.tactics.pa1_title", lang), t("m3.tactics.pa1_note", lang)
+    if code == "PA2":
+        if "tivi" in cat_low:
+            note_key = "m3.tactics.pa2_note_tv"
+        elif "điều hòa" in cat_low:
+            note_key = "m3.tactics.pa2_note_ac"
+        else:
+            note_key = "m3.tactics.pa2_note_other"
+        return t("m3.tactics.pa2_title", lang), t(note_key, lang)
+    if code == "PA3":
+        return t("m3.tactics.pa3_title", lang), t("m3.tactics.pa3_note", lang)
+    if code == "PA4":
+        return t("m3.tactics.pa4_title", lang), t("m3.tactics.pa4_note", lang)
+    return str(tac.get("title", "")), str(tac.get("note", ""))
+
+
+def _build_tag_promo_note(category_group: str, lang: str) -> str:
+    cat_low = (category_group or "").lower()
+    if "tivi" in cat_low:
+        return t("m3.modals.tag_promo_tv", lang)
+    if "điều hòa" in cat_low:
+        return t("m3.modals.tag_promo_ac", lang)
+    return t("m3.modals.tag_promo_other", lang)
+
+
+def _build_strategic_insight(
+    cand: Dict[str, Any],
+    best_tactic: Dict[str, Any],
+    role: str,
+    lang: str = DEFAULT_LANG,
+) -> html.Div:
     """Sinh nhận định chiến lược từ hệ thống theo đặc thù từng ngành hàng và mặt hàng."""
+    norm_lang = normalize_lang(lang)
     cat = (cand.get("category_group") or "").lower()
-    p_name = get_short_product_name(cand["product_name"], cand["product_code"])
+    p_name = get_short_product_name(cand["product_name"], cand["product_code"], lang=norm_lang)
     roi = 0.0
     if role != "ROLE_SALES" and cand.get("cost_price") and best_tactic.get("clearance_price"):
         rev = float(best_tactic["clearance_price"])
         prof = float(best_tactic["unit_profit"])
         roi = round((prof / rev) * 100, 1) if rev > 0 else 0.0
-    prof_txt = "biên lãi dương ổn định" if role == "ROLE_SALES" else f"giữ biên lãi {roi:.1f}% (+{format_vnd_compact(best_tactic['total_profit'], role)})"
+    if role == "ROLE_SALES":
+        prof_txt = t("m3.insight.prof_masked", norm_lang)
+    else:
+        prof_txt = t(
+            "m3.insight.prof_owner",
+            norm_lang,
+            roi=f"{roi:.1f}",
+            total=format_vnd_compact(best_tactic["total_profit"], role, lang=norm_lang),
+        )
 
     if "tivi" in cat:
-        insight_body = [
-            f"Khách mua {p_name} rất nhạy cảm với chi phí lắp đặt và phụ kiện treo tường. Chọn ",
-            html.Strong("Phương án 2 (Bán Combo Giá treo + Công lắp)", className="text-slate-900"),
-            f" giúp {prof_txt} mà không làm giảm uy tín giá của cửa hàng.",
-        ]
+        prefix_key, strong_key, suffix_key = "m3.insight.tv_prefix", "m3.insight.tv_strong", "m3.insight.tv_suffix"
     elif "điều hòa" in cat:
-        insight_body = [
-            f"{p_name} bước vào cuối mùa nóng, tốc độ cầu tự nhiên giảm mạnh. Ưu tiên ",
-            html.Strong("Phương án 2 (Tặng 1,5m ống đồng + Vật tư)", className="text-slate-900"),
-            f" để đẩy tồn nhanh trước mùa lạnh mà vẫn {prof_txt}.",
-        ]
+        prefix_key, strong_key, suffix_key = "m3.insight.ac_prefix", "m3.insight.ac_strong", "m3.insight.ac_suffix"
     elif "tủ lạnh" in cat:
-        insight_body = [
-            f"{p_name} dung tích lớn đang chiếm diện tích trưng bày sảnh chính. Có thể kết hợp ",
-            html.Strong("Phương án 2 hoặc Trả góp 0%", className="text-slate-900"),
-            f" để chốt khách gia đình thu hồi vốn nhanh trong khi {prof_txt}.",
-        ]
+        prefix_key, strong_key, suffix_key = "m3.insight.fridge_prefix", "m3.insight.fridge_strong", "m3.insight.fridge_suffix"
     else:
-        insight_body = [
-            f"{p_name} là mặt hàng cần giải phóng sớm khỏi kho để nhường chỗ mẫu mới. Chọn ",
-            html.Strong("Phương án 2", className="text-slate-900"),
-            f" hoặc khớp sát giá thấp nhất khu vực để {prof_txt}.",
-        ]
+        prefix_key, strong_key, suffix_key = "m3.insight.other_prefix", "m3.insight.other_strong", "m3.insight.other_suffix"
+
+    insight_body = [
+        t(prefix_key, norm_lang, name=p_name),
+        html.Strong(t(strong_key, norm_lang), className="text-slate-900"),
+        t(suffix_key, norm_lang, prof=prof_txt),
+    ]
 
     return html.Div(
         [
@@ -66,13 +118,93 @@ def _build_strategic_insight(cand: Dict[str, Any], best_tactic: Dict[str, Any], 
             ),
             html.Div(
                 [
-                    html.Div("Nhận định chiến lược từ Hệ thống", className="text-xs font-bold text-slate-900"),
+                    html.Div(t("m3.insight.title", norm_lang), className="text-xs font-bold text-slate-900"),
                     html.P(insight_body, className="text-xs text-slate-600 leading-relaxed mt-1"),
                 ],
                 className="min-w-0",
             ),
         ],
         className="flex items-start gap-3",
+    )
+
+
+def build_m3_static_i18n_updates(lang: str = DEFAULT_LANG) -> Tuple[Any, ...]:
+    """Trả về tuple giá trị i18n cho toàn bộ nhãn tĩnh của Module 03 & 2 Modals."""
+    norm_lang = normalize_lang(lang)
+    return (
+        # Header (6)
+        t("m3.header.title", norm_lang),
+        t("m3.header.candidates_badge", norm_lang),
+        t("m3.header.region_prefix", norm_lang),
+        t("m3.header.region_value", norm_lang),
+        t("m3.header.btn_refresh_radar", norm_lang),
+        t("m3.header.btn_open_tag", norm_lang),
+        # 4 KPI Cards (17)
+        t("m3.kpis.recovery_title", norm_lang),
+        t("m3.kpis.recovery_badge", norm_lang),
+        t("m3.kpis.recovery_footer_1", norm_lang),
+        t("m3.kpis.recovery_footer_2", norm_lang),
+        t("m3.kpis.profit_title", norm_lang),
+        t("m3.kpis.profit_sub", norm_lang),
+        t("m3.kpis.profit_footer_1", norm_lang),
+        t("m3.kpis.profit_footer_2", norm_lang),
+        t("m3.kpis.edge_title", norm_lang),
+        t("m3.kpis.edge_badge", norm_lang),
+        t("m3.kpis.pai_sub", norm_lang),
+        t("m3.kpis.edge_footer_1", norm_lang),
+        t("m3.kpis.edge_footer_2", norm_lang),
+        t("m3.kpis.camp_title", norm_lang),
+        t("m3.kpis.camp_badge", norm_lang),
+        t("m3.kpis.camp_footer_1", norm_lang),
+        t("m3.kpis.camp_footer_2", norm_lang),
+        # Selector (2)
+        t("m3.selector.title", norm_lang),
+        t("m3.selector.hint", norm_lang),
+        # Tactics & Banners (5)
+        t("m3.tactics.section_title", norm_lang),
+        t("m3.tactics.legend_recovery", norm_lang),
+        t("m3.tactics.legend_profit", norm_lang),
+        t("m3.banners.sales_lock", norm_lang),
+        t("m3.banners.cap_protect", norm_lang),
+        # Simulator (15)
+        t("m3.simulator.title", norm_lang),
+        t("m3.simulator.preset_default", norm_lang),
+        t("m3.simulator.preset_match", norm_lang),
+        t("m3.simulator.preset_cutloss", norm_lang),
+        t("m3.simulator.unit_price_lbl", norm_lang),
+        t("m3.simulator.marker_cutloss", norm_lang),
+        t("m3.simulator.marker_cost", norm_lang),
+        t("m3.simulator.marker_floor", norm_lang),
+        t("m3.simulator.marker_ny", norm_lang),
+        t("m3.simulator.qty_lbl", norm_lang),
+        t("m3.simulator.box_rev_title", norm_lang),
+        t("m3.simulator.box_cap_title", norm_lang),
+        t("m3.simulator.box_promo_title", norm_lang),
+        t("m3.simulator.box_profit_title", norm_lang),
+        t("m3.simulator.btn_approve", norm_lang),
+        # Radar (9)
+        t("m3.radar.title", norm_lang),
+        t("m3.radar.subtitle", norm_lang),
+        t("m3.radar.btn_offline", norm_lang),
+        t("m3.radar.time_badge", norm_lang),
+        t("m3.banners.err003_offline", norm_lang),
+        t("m3.radar.suggested_title", norm_lang),
+        t("m3.radar.vs_dmx_lbl", norm_lang),
+        t("m3.radar.vs_online_lbl", norm_lang),
+        t("m3.radar.btn_tag", norm_lang),
+        # Modals (12)
+        t("m3.modals.tag_modal_title", norm_lang),
+        t("m3.modals.tag_banner", norm_lang),
+        t("m3.modals.tag_old_price_lbl", norm_lang),
+        t("m3.modals.tag_new_price_lbl", norm_lang),
+        t("m3.modals.tag_store_footer", norm_lang),
+        t("m3.modals.tag_scan_qr", norm_lang),
+        t("m3.modals.tag_print_qty", norm_lang),
+        t("common.close", norm_lang),
+        t("m3.modals.tag_btn_print", norm_lang),
+        t("m3.modals.camp_modal_title", norm_lang),
+        t("m3.modals.camp_modal_footer", norm_lang),
+        t("common.close", norm_lang),
     )
 
 
@@ -85,8 +217,10 @@ def render_m3_workspace(
     price_override: Optional[float] = None,
     offline_mode: bool = False,
     role: str = "ROLE_OWNER",
+    lang: str = DEFAULT_LANG,
 ) -> Dict[str, Any]:
     """Chuẩn bị toàn bộ trạng thái 4 SKU cards, 4 Kịch bản kèm inline bar, Simulator, Radar & Price Ruler."""
+    norm_lang = normalize_lang(lang)
     clr_svc = services["clearance"]
     kpis = clr_svc.get_clearance_kpis(role=role)
     candidates = clr_svc.get_clearance_candidates(role="ROLE_OWNER")[:4]
@@ -109,7 +243,7 @@ def render_m3_workspace(
     effective_qty = max(1, min(int(target_qty or active_cand["target_qty"]), active_cand["soh"]))
     keep_qty = max(0, active_cand["soh"] - effective_qty)
     tactics = clr_svc.generate_4_tactics(active_sku, target_qty=effective_qty)
-    chosen_tactic = next((t for t in tactics if t["tactic_code"] == tactic_code), tactics[1])
+    chosen_tactic = next((tac for tac in tactics if tac["tactic_code"] == tactic_code), tactics[1])
 
     if price_override is not None:
         eff_price = float(price_override)
@@ -146,7 +280,7 @@ def render_m3_workspace(
             {
                 "competitor_name": "Siêu thị Điện máy chuẩn (Tham chiếu nội bộ)",
                 "competitor_price": sale_price,
-                "promo_note": "Dữ liệu tham chiếu nội bộ gần nhất (Đang mất mạng)",
+                "promo_note": t("m3.radar.offline_promo", norm_lang),
                 "crawled_at": "Offline",
             }
         ]
@@ -163,6 +297,8 @@ def render_m3_workspace(
             if is_sel
             else "p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-300 cursor-pointer transition-all text-left w-full"
         )
+        disp_cat = t_category(c["category_group"], lang=norm_lang, short=True)
+        disp_name = t_product_name(c["product_code"], c["product_name"], lang=norm_lang)
         sku_cards.append(
             html.Button(
                 id={"type": "m3-select-sku", "sku": c["product_code"]},
@@ -173,26 +309,38 @@ def render_m3_workspace(
                         [
                             html.Div(
                                 [
-                                    html.Span(c["category_group"], className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]"),
+                                    html.Span(disp_cat, className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]"),
                                     html.Span(c.get("brand") or "", className=f"px-1.5 py-0.5 rounded border font-semibold text-[10px] {b_cls}"),
                                 ],
                                 className="flex items-center gap-1",
                             ),
                             html.Span(
-                                "ĐANG CHỌN" if is_sel else f"Tồn: {c['soh']} máy",
+                                t("m3.selector.selected_badge", norm_lang)
+                                if is_sel
+                                else t("m3.selector.soh_badge", norm_lang, soh=c["soh"]),
                                 className=f"text-[10px] font-bold {'text-indigo-700' if is_sel else 'text-slate-400'}",
                             ),
                         ],
-                        className="flex items-center justify-between mb-1.5",
+                        className="flex items-center justify-between mb-1.5 gap-1",
                     ),
                     html.Div(c["product_code"], className="font-code text-[11px] text-slate-500"),
-                    html.Div(c["product_name"], className="text-xs font-bold text-slate-900 truncate mt-0.5"),
+                    html.Div(disp_name, className="text-xs font-bold text-slate-900 truncate mt-0.5"),
                     html.Div(
                         [
-                            html.Span(f"Đề xuất xả: {c['target_qty']} máy", className="text-rose-600 font-semibold"),
-                            html.Span(f"Vốn: {format_vnd_compact(c['cost_price'], role)}", className="text-slate-600 cost-val font-code"),
+                            html.Span(
+                                t("m3.selector.target_clear", norm_lang, qty=c["target_qty"]),
+                                className="text-rose-600 font-semibold",
+                            ),
+                            html.Span(
+                                t(
+                                    "m3.selector.cost_label",
+                                    norm_lang,
+                                    cost=format_vnd_compact(c["cost_price"], role, lang=norm_lang),
+                                ),
+                                className="text-slate-600 cost-val font-code",
+                            ),
                         ],
-                        className="flex items-center justify-between text-[11px] mt-2 pt-2 border-t border-slate-100",
+                        className="flex items-center justify-between text-[11px] mt-2 pt-2 border-t border-slate-100 gap-1",
                     ),
                 ],
             )
@@ -201,19 +349,29 @@ def render_m3_workspace(
     # 2. 4 Thẻ Phương án PA1-PA4 tích hợp Thanh so sánh dòng tiền (Bỏ graph riêng)
     is_sales = role == "ROLE_SALES"
     tactic_cards: List[Any] = []
-    for t in tactics:
-        is_t_sel = t["tactic_code"] == chosen_tactic["tactic_code"]
+    for tac in tactics:
+        is_t_sel = tac["tactic_code"] == chosen_tactic["tactic_code"]
         border_cls = "border-2 border-slate-900 bg-white shadow-xs" if is_t_sel else "border border-slate-200 bg-white hover:border-slate-300"
 
         badges: List[Any] = []
-        if t["is_recommended"]:
-            badges.append(html.Span("★ TỐI ƯU", className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold tracking-wide"))
-        if t["map_violation"]:
-            badges.append(html.Span("Dưới giá sàn", className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold"))
+        if tac["is_recommended"]:
+            badges.append(
+                html.Span(
+                    t("m3.tactics.badge_optimal", norm_lang),
+                    className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold tracking-wide",
+                )
+            )
+        if tac["map_violation"]:
+            badges.append(
+                html.Span(
+                    t("m3.tactics.badge_map_violation", norm_lang),
+                    className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold",
+                )
+            )
 
-        unit_prof = float(t["unit_profit"])
-        tot_prof = float(t["total_profit"])
-        tot_rev = max(1.0, float(t["total_revenue"]))
+        unit_prof = float(tac["unit_profit"])
+        tot_prof = float(tac["total_profit"])
+        tot_rev = max(1.0, float(tac["total_revenue"]))
         tot_cap = float(cost_price * effective_qty)
         margin_pct = round((tot_prof / tot_rev) * 100, 1)
 
@@ -227,12 +385,21 @@ def render_m3_workspace(
             denom = max(tot_rev, tot_cap + max(0.0, tot_prof))
             cap_w = round(min(94.0, (tot_cap / denom) * 100.0), 1)
             prof_w = round(max(4.0, min(100.0 - cap_w, (max(0.0, tot_prof) / denom) * 100.0)), 1)
-            unit_prof_str = f"{_format_tr(unit_prof, role, signed=True)}/máy"
-            tot_prof_str = f"{_format_tr(tot_prof, role, signed=True)} ({margin_pct:.1f}%)"
+            unit_prof_str = t(
+                "m3.tactics.unit_profit_val",
+                norm_lang,
+                val=_format_tr(unit_prof, role, signed=True, lang=norm_lang),
+            )
+            tot_prof_str = f"{_format_tr(tot_prof, role, signed=True, lang=norm_lang)} ({margin_pct:.1f}%)"
             prof_cls = "text-emerald-700" if tot_prof >= 0 else "text-rose-600"
 
-        km_str = "0 đ/máy" if t["promo_cost_per_unit"] == 0 else f"{int(t['promo_cost_per_unit'] / 1000)}k/máy"
+        km_str = (
+            t("m3.tactics.promo_zero", norm_lang)
+            if tac["promo_cost_per_unit"] == 0
+            else t("m3.tactics.promo_k", norm_lang, k=int(tac["promo_cost_per_unit"] / 1000))
+        )
         bar_prof_cls = "bg-emerald-500 h-full" if tot_prof >= 0 else "bg-rose-500 h-full"
+        t_title, t_note = _localize_tactic(tac, active_cand.get("category_group", ""), norm_lang)
 
         radio_dot = html.Span(
             html.Span(className="w-2 h-2 rounded-full bg-slate-900") if is_t_sel else None,
@@ -245,7 +412,7 @@ def render_m3_workspace(
 
         tactic_cards.append(
             html.Button(
-                id={"type": "m3-select-tactic", "code": t["tactic_code"]},
+                id={"type": "m3-select-tactic", "code": tac["tactic_code"]},
                 n_clicks=0,
                 className=f"w-full text-left px-3.5 py-2.5 rounded-xl transition-all cursor-pointer flex items-center justify-between gap-3 {border_cls}",
                 children=[
@@ -255,8 +422,8 @@ def render_m3_workspace(
                             radio_dot,
                             html.Div(
                                 [
-                                    html.Div([html.Span(t["title"], className="text-xs font-bold text-slate-900 mr-1.5"), *badges], className="flex items-center flex-wrap gap-1"),
-                                    html.Div(t["note"], className="text-[11px] text-slate-500 mt-0.5 leading-snug"),
+                                    html.Div([html.Span(t_title, className="text-xs font-bold text-slate-900 mr-1.5"), *badges], className="flex items-center flex-wrap gap-1"),
+                                    html.Div(t_note, className="text-[11px] text-slate-500 mt-0.5 leading-snug"),
                                 ],
                                 className="min-w-0",
                             ),
@@ -266,9 +433,12 @@ def render_m3_workspace(
                     # Giữa-phải: Giá xả + Chi phí KM
                     html.Div(
                         [
-                            html.Div(f"Xả: {_format_tr(t['clearance_price'], 'ROLE_OWNER')}", className="font-code text-xs font-bold text-slate-900 whitespace-nowrap"),
                             html.Div(
-                                ["KM: ", html.Span(km_str, className="text-rose-600 font-semibold")],
+                                t("m3.tactics.price_prefix", norm_lang, price=_format_tr(tac["clearance_price"], "ROLE_OWNER", lang=norm_lang)),
+                                className="font-code text-xs font-bold text-slate-900 whitespace-nowrap",
+                            ),
+                            html.Div(
+                                [t("m3.tactics.promo_prefix", norm_lang), html.Span(km_str, className="text-rose-600 font-semibold")],
                                 className="text-[11px] text-slate-500 mt-0.5 whitespace-nowrap",
                             ),
                         ],
@@ -279,14 +449,14 @@ def render_m3_workspace(
                         [
                             html.Div(
                                 [
-                                    html.Span("Lãi 1 máy:", className="text-[10px] text-slate-500"),
+                                    html.Span(t("m3.tactics.unit_profit_lbl", norm_lang), className="text-[10px] text-slate-500"),
                                     html.Span(unit_prof_str, className=f"text-[11px] font-bold font-code cost-val {prof_cls}"),
                                 ],
                                 className="flex items-center justify-between gap-2 whitespace-nowrap",
                             ),
                             html.Div(
                                 [
-                                    html.Span("Tổng lãi:", className="text-[10px] text-slate-500"),
+                                    html.Span(t("m3.tactics.total_profit_lbl", norm_lang), className="text-[10px] text-slate-500"),
                                     html.Span(tot_prof_str, className=f"text-[11px] font-bold font-code cost-val {prof_cls}"),
                                 ],
                                 className="flex items-center justify-between gap-2 whitespace-nowrap mb-1",
@@ -299,7 +469,7 @@ def render_m3_workspace(
                                 className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden flex",
                             ),
                         ],
-                        className="w-44 sm:w-48 shrink-0 pl-2 border-l border-slate-100",
+                        className="w-44 sm:w-52 shrink-0 pl-2 border-l border-slate-100",
                     ),
                 ],
             )
@@ -312,8 +482,28 @@ def render_m3_workspace(
     for idx, c in enumerate(radar["competitors"]):
         diff = float(c["competitor_price"]) - sug_price
         dot_cls = dot_colors[idx % len(dot_colors)]
-        diff_label = f"Cao hơn mình +{format_vnd_compact(diff, 'ROLE_OWNER')}" if diff >= 0 else f"Thấp hơn mình -{format_vnd_compact(abs(diff), 'ROLE_OWNER')}"
-        diff_cls = "text-[11px] font-semibold text-emerald-700" if diff >= 0 else "text-[11px] font-semibold text-rose-600"
+        if diff >= 0:
+            diff_label = t(
+                "m3.radar.diff_higher",
+                norm_lang,
+                amount=format_vnd_compact(diff, "ROLE_OWNER", lang=norm_lang),
+            )
+            diff_cls = "text-[11px] font-semibold text-emerald-700"
+        else:
+            diff_label = t(
+                "m3.radar.diff_lower",
+                norm_lang,
+                amount=format_vnd_compact(abs(diff), "ROLE_OWNER", lang=norm_lang),
+            )
+            diff_cls = "text-[11px] font-semibold text-rose-600"
+
+        comp_name = t_competitor(c["competitor_name"], lang=norm_lang)
+        promo_note = (
+            t_promo(c["promo_note"], lang=norm_lang)
+            if c.get("promo_note")
+            else t("m3.radar.default_promo", norm_lang)
+        )
+        comp_price_str = format_currency_vnd(c["competitor_price"], "ROLE_OWNER", lang=norm_lang, compact=False)
         comp_rows.append(
             html.Div(
                 [
@@ -322,8 +512,8 @@ def render_m3_workspace(
                             html.Span(className=f"w-2 h-2 rounded-full shrink-0 mt-1.5 {dot_cls}"),
                             html.Div(
                                 [
-                                    html.Div(c["competitor_name"], className="text-xs font-bold text-slate-900"),
-                                    html.Div(c["promo_note"] or "Giá niêm yết thị trường", className="text-[11px] text-slate-500"),
+                                    html.Div(comp_name, className="text-xs font-bold text-slate-900"),
+                                    html.Div(promo_note, className="text-[11px] text-slate-500"),
                                 ]
                             ),
                         ],
@@ -331,7 +521,7 @@ def render_m3_workspace(
                     ),
                     html.Div(
                         [
-                            html.Div(f"{c['competitor_price']:,.0f} đ", className="font-code text-xs font-bold text-slate-900"),
+                            html.Div(comp_price_str, className="font-code text-xs font-bold text-slate-900"),
                             html.Div(diff_label, className=diff_cls),
                         ],
                         className="text-right shrink-0",
@@ -352,13 +542,19 @@ def render_m3_workspace(
     ruler_widget = [
         html.Div(
             [
-                html.Span("Thang định vị giá & Sàn vốn", className="text-xs font-semibold text-slate-700"),
+                html.Span(t("m3.radar.ruler_title", norm_lang), className="text-xs font-semibold text-slate-700"),
                 html.Span(
-                    "Bảo mật theo phân quyền" if is_sales else f"Dư địa lãi: +{_format_tr(unit_headroom, role)}/máy",
+                    t("m3.radar.ruler_masked", norm_lang)
+                    if is_sales
+                    else t(
+                        "m3.radar.ruler_headroom",
+                        norm_lang,
+                        amount=_format_tr(unit_headroom, role, lang=norm_lang),
+                    ),
                     className="text-xs font-bold text-emerald-700 cost-val font-code",
                 ),
             ],
-            className="flex items-center justify-between mb-2",
+            className="flex items-center justify-between mb-2 gap-2 flex-wrap",
         ),
         html.Div(
             [
@@ -374,16 +570,28 @@ def render_m3_workspace(
         ),
         html.Div(
             [
-                html.Span(f"Sàn vốn: {_format_tr(cost_price, role)}", className="text-[10px] font-bold text-rose-700 cost-val font-code"),
-                html.Span(f"Gợi ý: {_format_tr(sug_price, 'ROLE_OWNER')}", className="text-[10px] font-bold text-emerald-700 font-code"),
-                html.Span(f"Online: {_format_tr(online_min, 'ROLE_OWNER')}", className="text-[10px] font-medium text-slate-500 font-code"),
-                html.Span(f"ĐMX: {_format_tr(top_comp, 'ROLE_OWNER')}", className="text-[10px] font-medium text-slate-500 font-code"),
+                html.Span(
+                    t("m3.radar.ruler_cost", norm_lang, val=_format_tr(cost_price, role, lang=norm_lang)),
+                    className="text-[10px] font-bold text-rose-700 cost-val font-code",
+                ),
+                html.Span(
+                    t("m3.radar.ruler_suggested", norm_lang, val=_format_tr(sug_price, "ROLE_OWNER", lang=norm_lang)),
+                    className="text-[10px] font-bold text-emerald-700 font-code",
+                ),
+                html.Span(
+                    t("m3.radar.ruler_online", norm_lang, val=_format_tr(online_min, "ROLE_OWNER", lang=norm_lang)),
+                    className="text-[10px] font-medium text-slate-500 font-code",
+                ),
+                html.Span(
+                    t("m3.radar.ruler_dmx", norm_lang, val=_format_tr(top_comp, "ROLE_OWNER", lang=norm_lang)),
+                    className="text-[10px] font-medium text-slate-500 font-code",
+                ),
             ],
-            className="grid grid-cols-4 gap-1 text-center whitespace-nowrap",
+            className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-center",
         ),
     ]
 
-    tail_tag = "Đuôi ..50k" if int(round(sug_price)) % 100_000 == 50_000 else "Đuôi ..90k"
+    tail_tag = t("m3.radar.tail_50", norm_lang) if int(round(sug_price)) % 100_000 == 50_000 else t("m3.radar.tail_90", norm_lang)
     dmx_diff = max(0.0, top_comp - sug_price)
     online_diff = max(0.0, online_min - sug_price)
 
@@ -395,11 +603,18 @@ def render_m3_workspace(
     sim_net_prof = sim["net_gross_profit"]
     sim_margin_pct = round((float(sim_net_prof) / float(sim["expected_revenue"])) * 100, 1) if (not is_sales and sim["expected_revenue"] > 0) else 0.0
 
-    best_rec_tactic = next((t for t in tactics if t["is_recommended"]), tactics[0])
-    strategic_insight = _build_strategic_insight(active_cand, best_rec_tactic, role)
+    best_rec_tactic = next((tac for tac in tactics if tac["is_recommended"]), tactics[0])
+    strategic_insight = _build_strategic_insight(active_cand, best_rec_tactic, role, lang=norm_lang)
 
-    tactic_header_sub = f"Lý do xả: Tồn {active_cand['soh']} máy · Mục tiêu giải phóng {effective_qty} máy đưa tồn về trần an toàn ({max_stock} máy)."
-    tactic_label_num = chosen_tactic["tactic_code"].replace("PA", "Phương án ")
+    tactic_header_sub = t(
+        "m3.tactics.header_sub",
+        norm_lang,
+        soh=active_cand["soh"],
+        qty=effective_qty,
+        max_stock=max_stock,
+    )
+    pa_num = chosen_tactic["tactic_code"].replace("PA", "")
+    tactic_label_num = t("m3.tactics.pa_prefix", norm_lang, num=pa_num)
 
     return {
         "active_sku": active_sku,
@@ -409,43 +624,108 @@ def render_m3_workspace(
         "tactic_cards": tactic_cards,
         "tactic_header_sub": tactic_header_sub,
         "sim_tactic_badge": tactic_label_num,
-        "legend_label": "Vốn thu hồi · Lãi gộp ròng",
+        "legend_label": t("m3.tactics.legend_combined", norm_lang),
         "competitor_rows": comp_rows,
         "price_ruler": ruler_widget,
         "tail_badge": tail_tag,
-        "radar_pai_badge": f"🔥 Rẻ hơn {radar['pai_pct']}% · Rẻ nhất Cầu Giấy",
-        "radar_dmx_diff": f"Rẻ hơn {format_vnd_compact(dmx_diff, 'ROLE_OWNER')}",
-        "radar_online_diff": f"Rẻ hơn {online_diff:,.0f} đ",
-        "sync_btn_label": f"🪄 Áp dụng giá {_format_tr(sug_price, 'ROLE_OWNER')} vào mô phỏng",
+        "radar_pai_badge": t("m3.radar.pai_badge", norm_lang, pct=radar["pai_pct"]),
+        "radar_dmx_diff": t(
+            "m3.radar.cheaper_than",
+            norm_lang,
+            amount=format_vnd_compact(dmx_diff, "ROLE_OWNER", lang=norm_lang),
+        ),
+        "radar_online_diff": t(
+            "m3.radar.cheaper_than",
+            norm_lang,
+            amount=format_currency_vnd(online_diff, "ROLE_OWNER", lang=norm_lang, compact=False),
+        ),
+        "sync_btn_label": t(
+            "m3.radar.btn_sync",
+            norm_lang,
+            price=_format_tr(sug_price, "ROLE_OWNER", lang=norm_lang),
+        ),
         "strategic_insight": strategic_insight,
-        "kpi_recovery": format_vnd_compact(kpis["expected_recovery_capital"], role),
-        "kpi_qty_sub": f"{kpis['total_target_qty']} máy · {kpis['candidate_skus_count']} mã hàng",
-        "kpi_profit": format_vnd_compact(kpis["expected_gross_profit"], role),
-        "kpi_roi_badge": "Bảo mật" if is_sales else f"Thu hồi vốn +{kpis['roi_pct']}%",
-        "kpi_pai_text": f"Rẻ hơn {radar['pai_pct']}%",
-        "kpi_active_camp": f"{kpis['active_campaigns_count']} Đang chạy",
-        "kpi_pending_camp": f"· {kpis['pending_campaigns_count']} Chờ duyệt",
-        "sim_unit_price_str": f"{_format_tr(eff_price if price_override is not None else eff_unit, 'ROLE_OWNER')}/máy",
-        "sim_disc_badge": f"Giảm {max(0.0, disc_pct_vs_ny):.1f}%",
-        "sim_markers_cutloss": _format_tr(cut_loss_5_price, role),
-        "sim_markers_cost": _format_tr(cost_price, role),
-        "sim_markers_floor": _format_tr(floor_price, "ROLE_OWNER"),
-        "sim_markers_ny": _format_tr(sale_price, "ROLE_OWNER"),
-        "sim_qty_ratio": f"{effective_qty} / {active_cand['soh']} máy",
-        "sim_qty_clear_lbl": f"Xả: {effective_qty} máy",
-        "sim_qty_keep_lbl": f"Giữ lại: {keep_qty} máy",
-        "sim_revenue": _format_tr(sim["expected_revenue"], "ROLE_OWNER"),
-        "sim_rev_sub": f"{effective_qty} máy × {_format_tr(eff_unit, 'ROLE_OWNER')}",
-        "sim_capital": _format_tr(sim["recovered_capital"], role),
-        "sim_cap_sub": "Bảo mật" if is_sales else f"{effective_qty} × {_format_tr(cost_price, role)} vốn",
-        "sim_promo_cost": _format_tr(sim["total_promo_cost"], role),
-        "sim_promo_sub": "0 đ/máy" if is_sales or chosen_tactic["promo_cost_per_unit"] == 0 else f"{int(chosen_tactic['promo_cost_per_unit']/1000)}k/máy",
-        "sim_net_profit": "****** đ" if is_sales else _format_tr(sim_net_prof, role, signed=True),
-        "sim_profit_sub": "Bảo mật" if is_sales else f"Biên: {sim_margin_pct:.1f}% · Hiệu suất vốn: {sim['roi_pct']:+.1f}%",
-        "sim_autostop_label": f"Tự dừng khi xả đủ {effective_qty} máy",
+        "kpi_recovery": format_vnd_compact(kpis["expected_recovery_capital"], role, lang=norm_lang),
+        "kpi_qty_sub": t(
+            "m3.kpis.qty_sub",
+            norm_lang,
+            qty=kpis["total_target_qty"],
+            skus=kpis["candidate_skus_count"],
+        ),
+        "kpi_profit": format_vnd_compact(kpis["expected_gross_profit"], role, lang=norm_lang),
+        "kpi_roi_badge": (
+            t("m3.kpis.roi_masked", norm_lang)
+            if is_sales
+            else t("m3.kpis.roi_badge", norm_lang, roi=kpis["roi_pct"])
+        ),
+        "kpi_pai_text": t("m3.kpis.pai_hero", norm_lang, pct=radar["pai_pct"]),
+        "kpi_active_camp": t("m3.kpis.camp_active", norm_lang, count=kpis["active_campaigns_count"]),
+        "kpi_pending_camp": t("m3.kpis.camp_pending", norm_lang, count=kpis["pending_campaigns_count"]),
+        "sim_unit_price_str": t(
+            "m3.simulator.unit_price_val",
+            norm_lang,
+            price=_format_tr(eff_price if price_override is not None else eff_unit, "ROLE_OWNER", lang=norm_lang),
+        ),
+        "sim_disc_badge": t("m3.simulator.disc_badge", norm_lang, pct=f"{max(0.0, disc_pct_vs_ny):.1f}"),
+        "sim_markers_cutloss": _format_tr(cut_loss_5_price, role, lang=norm_lang),
+        "sim_markers_cost": _format_tr(cost_price, role, lang=norm_lang),
+        "sim_markers_floor": _format_tr(floor_price, "ROLE_OWNER", lang=norm_lang),
+        "sim_markers_ny": _format_tr(sale_price, "ROLE_OWNER", lang=norm_lang),
+        "sim_qty_ratio": t("m3.simulator.qty_ratio", norm_lang, qty=effective_qty, soh=active_cand["soh"]),
+        "sim_qty_clear_lbl": t("m3.simulator.qty_clear", norm_lang, qty=effective_qty),
+        "sim_qty_keep_lbl": t("m3.simulator.qty_keep", norm_lang, keep=keep_qty),
+        "sim_revenue": _format_tr(sim["expected_revenue"], "ROLE_OWNER", lang=norm_lang),
+        "sim_rev_sub": t(
+            "m3.simulator.box_rev_sub",
+            norm_lang,
+            qty=effective_qty,
+            price=_format_tr(eff_unit, "ROLE_OWNER", lang=norm_lang),
+        ),
+        "sim_capital": _format_tr(sim["recovered_capital"], role, lang=norm_lang),
+        "sim_cap_sub": (
+            t("m3.simulator.masked_sub", norm_lang)
+            if is_sales
+            else t(
+                "m3.simulator.box_cap_sub",
+                norm_lang,
+                qty=effective_qty,
+                cost=_format_tr(cost_price, role, lang=norm_lang),
+            )
+        ),
+        "sim_promo_cost": _format_tr(sim["total_promo_cost"], role, lang=norm_lang),
+        "sim_promo_sub": (
+            t("m3.tactics.promo_zero", norm_lang)
+            if is_sales or chosen_tactic["promo_cost_per_unit"] == 0
+            else t("m3.tactics.promo_k", norm_lang, k=int(chosen_tactic["promo_cost_per_unit"] / 1000))
+        ),
+        "sim_net_profit": (
+            t("common.masked_currency", norm_lang)
+            if is_sales
+            else _format_tr(sim_net_prof, role, signed=True, lang=norm_lang)
+        ),
+        "sim_profit_sub": (
+            t("m3.simulator.masked_sub", norm_lang)
+            if is_sales
+            else t(
+                "m3.simulator.box_profit_sub",
+                norm_lang,
+                margin=f"{sim_margin_pct:.1f}",
+                roi=f"{sim['roi_pct']:+.1f}",
+            )
+        ),
+        "sim_autostop_label": t("m3.simulator.autostop", norm_lang, qty=effective_qty),
         "effective_price": eff_unit,
-        "suggested_price_text": f"{sug_price:,.0f} đ",
-        "pai_summary_text": "Lãi ròng: ****** đ" if is_sales else f"Lãi ròng: +{_format_tr(unit_headroom, role)}/máy ({unit_margin_pct:.1f}%)",
+        "suggested_price_text": format_currency_vnd(sug_price, "ROLE_OWNER", lang=norm_lang, compact=False),
+        "pai_summary_text": (
+            t("m3.radar.unit_profit_masked", norm_lang)
+            if is_sales
+            else t(
+                "m3.radar.unit_profit_val",
+                norm_lang,
+                amount=_format_tr(unit_headroom, role, lang=norm_lang),
+                margin=f"{unit_margin_pct:.1f}",
+            )
+        ),
         "sales_lock_style": {"display": "flex" if is_sales else "none"},
         "cap_protect_style": {"display": "flex" if (bool(sim["is_loss"]) and not is_sales) else "none"},
         "err003_style": {"display": "flex" if offline_mode else "none"},
@@ -454,14 +734,21 @@ def render_m3_workspace(
             if offline_mode
             else "px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-medium cursor-pointer"
         ),
-        "tag_product_name": active_cand["product_name"],
-        "tag_old_price": f"{sale_price:,.0f} đ",
-        "tag_new_price": f"{eff_unit:,.0f} đ",
+        "tag_product_name": t_product_name(active_sku, active_cand["product_name"], lang=norm_lang),
+        "tag_old_price": format_currency_vnd(sale_price, "ROLE_OWNER", lang=norm_lang, compact=False),
+        "tag_new_price": format_currency_vnd(eff_unit, "ROLE_OWNER", lang=norm_lang, compact=False),
+        "tag_promo_note": _build_tag_promo_note(active_cand.get("category_group", ""), norm_lang),
     }
 
 
 def submit_m3_approve_campaign(
-    sku: str, tactic_code: str, target_qty: int, effective_price: float, services: Dict[str, Any], role: str = "ROLE_OWNER"
+    sku: str,
+    tactic_code: str,
+    target_qty: int,
+    effective_price: float,
+    services: Dict[str, Any],
+    role: str = "ROLE_OWNER",
+    lang: str = DEFAULT_LANG,
 ) -> Dict[str, Any]:
     """Lưu chiến dịch xả hàng thông qua ClearanceService."""
     return services["clearance"].approve_clearance_campaign(
@@ -470,11 +757,85 @@ def submit_m3_approve_campaign(
         target_qty=int(target_qty or 1),
         clearance_price=float(effective_price),
         role=role,
+        lang=lang,
     )
 
 
 def register_m3_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
     """Đăng ký tập trung các Callbacks cho Module 03 (Parity V2)."""
+
+    @app.callback(
+        Output("m3HeaderTitle", "children"),
+        Output("m3HeaderCandidatesBadge", "children"),
+        Output("m3HeaderRegionPrefix", "children"),
+        Output("m3HeaderRegionValue", "children"),
+        Output("m3BtnRefreshRadarLabel", "children"),
+        Output("m3BtnOpenTagLabel", "children"),
+        Output("m3Kpi1Title", "children"),
+        Output("m3Kpi1Badge", "children"),
+        Output("m3Kpi1Footer1", "children"),
+        Output("m3Kpi1Footer2", "children"),
+        Output("m3Kpi2Title", "children"),
+        Output("m3Kpi2Sub", "children"),
+        Output("m3Kpi2Footer1", "children"),
+        Output("m3Kpi2Footer2", "children"),
+        Output("m3Kpi3Title", "children"),
+        Output("m3Kpi3BadgeLabel", "children"),
+        Output("m3Kpi3Sub", "children"),
+        Output("m3Kpi3Footer1", "children"),
+        Output("m3Kpi3Footer2", "children"),
+        Output("m3Kpi4Title", "children"),
+        Output("m3Kpi4Badge", "children"),
+        Output("m3Kpi4Footer1", "children"),
+        Output("m3Kpi4Footer2Label", "children"),
+        Output("m3SelectorTitle", "children"),
+        Output("m3SelectorHint", "children"),
+        Output("m3TacticsSectionTitle", "children"),
+        Output("m3LegendRecoveryLabel", "children"),
+        Output("m3LegendProfitLabel", "children"),
+        Output("m3SalesLockText", "children"),
+        Output("m3CapProtectText", "children"),
+        Output("m3SimTitle", "children"),
+        Output("btn-m3-preset-default", "children"),
+        Output("btn-m3-preset-match-comp", "children"),
+        Output("btn-m3-preset-cut-loss", "children"),
+        Output("m3SimUnitPriceLbl", "children"),
+        Output("m3SimMarkerCutLossLbl", "children"),
+        Output("m3SimMarkerCostLbl", "children"),
+        Output("m3SimMarkerFloorLbl", "children"),
+        Output("m3SimMarkerNyLbl", "children"),
+        Output("m3SimQtyLbl", "children"),
+        Output("m3SimBoxRevTitle", "children"),
+        Output("m3SimBoxCapTitle", "children"),
+        Output("m3SimBoxPromoTitle", "children"),
+        Output("m3SimBoxProfitTitle", "children"),
+        Output("m3BtnApproveLabel", "children"),
+        Output("m3RadarTitle", "children"),
+        Output("m3RadarSubtitle", "children"),
+        Output("btn-m3-toggle-offline", "children"),
+        Output("m3RadarTimeBadgeLabel", "children"),
+        Output("m3Err003Text", "children"),
+        Output("m3SuggestedTitle", "children"),
+        Output("m3RadarVsDmxLbl", "children"),
+        Output("m3RadarVsOnlineLbl", "children"),
+        Output("m3BtnPriceTagLabel", "children"),
+        Output("m3TagModalTitle", "children"),
+        Output("m3TagBannerLabel", "children"),
+        Output("m3TagOldPriceLabel", "children"),
+        Output("m3TagNewPriceLabel", "children"),
+        Output("m3TagStoreFooter", "children"),
+        Output("m3TagScanQrLabel", "children"),
+        Output("m3TagPrintQtyLabel", "children"),
+        Output("btn-cancel-m3-tag-modal", "children"),
+        Output("m3TagBtnPrintLabel", "children"),
+        Output("m3CampModalTitle", "children"),
+        Output("m3CampModalFooter", "children"),
+        Output("btn-cancel-m3-campaign-modal", "children"),
+        Input("store-lang", "data"),
+        prevent_initial_call=False,
+    )
+    def on_m3_lang_sync(lang):
+        return build_m3_static_i18n_updates(lang or DEFAULT_LANG)
 
     @app.callback(
         Output("store-m3-sku", "data"),
@@ -580,6 +941,7 @@ def register_m3_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
         Output("m3Err003Banner", "style"),
         Output("btn-m3-toggle-offline", "className"),
         Output("m3KpiTotalRecovery", "children"),
+        Output("m3KpiQtySub", "children"),
         Output("m3KpiTotalProfit", "children"),
         Output("m3KpiMarginPill", "children"),
         Output("m3KpiPaiHero", "children"),
@@ -618,6 +980,7 @@ def register_m3_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
         Output("m3TagProductName", "children"),
         Output("m3TagOldPrice", "children"),
         Output("m3TagNewPrice", "children"),
+        Output("m3TagPromoNote", "children"),
         Input("store-m3-sku", "data"),
         Input("store-m3-tactic", "data"),
         Input("m3-discount-slider", "value"),
@@ -626,9 +989,10 @@ def register_m3_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
         Input("store-m3-offline", "data"),
         Input("store-role", "data"),
         Input("store-refresh-tick", "data"),
-        prevent_initial_call=True,
+        Input("store-lang", "data"),
+        prevent_initial_call=False,
     )
-    def on_m3_refresh(sku, tactic, disc, qty, price_ovr, off_mode, role, _tick):
+    def on_m3_refresh(sku, tactic, disc, qty, price_ovr, off_mode, role, _tick, lang):
         ws = render_m3_workspace(
             services,
             sku=sku or "TV-LG-55C3",
@@ -638,6 +1002,7 @@ def register_m3_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
             price_override=price_ovr,
             offline_mode=bool(off_mode),
             role=role or "ROLE_OWNER",
+            lang=lang or DEFAULT_LANG,
         )
         return (
             ws["sku_cards"],
@@ -650,6 +1015,7 @@ def register_m3_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
             ws["err003_style"],
             ws["offline_btn_cls"],
             ws["kpi_recovery"],
+            ws["kpi_qty_sub"],
             ws["kpi_profit"],
             ws["kpi_roi_badge"],
             ws["kpi_pai_text"],
@@ -688,6 +1054,7 @@ def register_m3_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
             ws["tag_product_name"],
             ws["tag_old_price"],
             ws["tag_new_price"],
+            ws["tag_promo_note"],
         )
 
     @app.callback(
@@ -700,10 +1067,19 @@ def register_m3_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
         State("store-m3-effective-price", "data"),
         State("store-role", "data"),
         State("store-refresh-tick", "data"),
+        State("store-lang", "data"),
         prevent_initial_call=True,
     )
-    def on_m3_approve(_n, sku, tactic, qty, price, role, tick):
-        res = submit_m3_approve_campaign(sku, tactic, qty, price, services, role=role or "ROLE_OWNER")
+    def on_m3_approve(_n, sku, tactic, qty, price, role, tick, lang):
+        res = submit_m3_approve_campaign(
+            sku,
+            tactic,
+            qty,
+            price,
+            services,
+            role=role or "ROLE_OWNER",
+            lang=lang or DEFAULT_LANG,
+        )
         if res["success"]:
             return {"open": True, "message": res["message"], "kind": "success"}, int(tick or 0) + 1
         return {"open": True, "message": f"[{res.get('error_code')}] {res['error']}", "kind": "error"}, dash.no_update
@@ -728,11 +1104,13 @@ def register_m3_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
         Input("btn-m3-open-campaign-modal", "n_clicks"),
         Input("btn-close-m3-campaign-modal", "n_clicks"),
         Input("btn-cancel-m3-campaign-modal", "n_clicks"),
+        State("store-lang", "data"),
         prevent_initial_call=True,
     )
-    def on_m3_campaign_modal(_open, _c1, _c2):
+    def on_m3_campaign_modal(_open, _c1, _c2, lang):
         if dash.ctx.triggered_id != "btn-m3-open-campaign-modal":
             return {"display": "none"}, dash.no_update
+        norm_lang = normalize_lang(lang or DEFAULT_LANG)
         conn = services["clearance"]._get_connection()
         rows = conn.execute(
             "SELECT product_code, tactic_code, target_qty, clearance_price, expected_profit, status FROM FACT_CLEARANCE_CAMPAIGNS ORDER BY campaign_id DESC;"
@@ -742,9 +1120,26 @@ def register_m3_callbacks(app: dash.Dash, services: Dict[str, Any]) -> None:
             html.Div(
                 [
                     html.Div([html.Span(r["product_code"], className="font-code font-bold mr-2"), html.Span(r["tactic_code"], className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold")]),
-                    html.Div([html.Span(f"SL: {r['target_qty']} · Giá: {r['clearance_price']:,.0f} đ · "), html.Strong(r["status"], className="text-emerald-700")]),
+                    html.Div(
+                        [
+                            html.Span(
+                                t(
+                                    "m3.modals.camp_row_meta",
+                                    norm_lang,
+                                    qty=r["target_qty"],
+                                    price=format_currency_vnd(
+                                        r["clearance_price"],
+                                        "ROLE_OWNER",
+                                        lang=norm_lang,
+                                        compact=False,
+                                    ),
+                                )
+                            ),
+                            html.Strong(t_status(r["status"], norm_lang), className="text-emerald-700"),
+                        ]
+                    ),
                 ],
-                className="p-2.5 rounded-lg border border-slate-200 flex items-center justify-between",
+                className="p-2.5 rounded-lg border border-slate-200 flex items-center justify-between gap-2",
             )
             for r in rows
         ]

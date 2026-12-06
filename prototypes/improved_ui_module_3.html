@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gợi Ý Xả Hàng & Định Giá Cạnh Tranh - Stock Sense</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F8FAFC;
+            color: #0F172A;
+            overflow-x: hidden;
+        }
+
+        /* Subtle custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F1F5F9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+
+        /* Card & Row Smooth Transitions */
+        .sku-card, .tactic-row, .kpi-card {
+            transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .sku-card:hover {
+            transform: translateY(-2px);
+        }
+
+        /* Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #E2E8F0;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #0F172A;
+            border: 2px solid #FFFFFF;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+            margin-top: -6px;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+        }
+
+        /* Live dot pulse */
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(1.25); }
+        }
+        .pulse-dot {
+            animation: pulse-dot 1.8s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+    <!-- MAIN DESKTOP WORKSPACE -->
+    <main class="max-w-[1440px] w-full mx-auto px-6 py-5 flex-1 flex flex-col gap-4">
+
+        <!-- 1. CLEAN SINGLE-ROW HEADER (No Sidebar, No English Breadcrumbs, Role Switcher for SRS FR-CLR-01 / ERR_CLR_001) -->
+        <header class="flex items-center justify-between gap-4 whitespace-nowrap">
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 pulse-dot"></span>
+                    <h1 class="text-xl font-bold tracking-tight text-slate-900">Gợi ý xả hàng & Định giá cạnh tranh</h1>
+                </div>
+                <span class="bg-amber-100 text-amber-800 border border-amber-200/80 text-xs px-2.5 py-0.5 rounded-md font-bold">
+                    4 MÃ ĐỀ XUẤT XẢ
+                </span>
+                <span class="text-xs text-slate-500 bg-white border border-slate-200/90 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                    <i class="ph-bold ph-map-pin text-rose-500"></i>
+                    Khu vực đối chiếu: <strong class="text-slate-800">Cầu Giấy, Hà Nội</strong>
+                </span>
+            </div>
+
+            <!-- Right Controls: Role Switcher + Utilities -->
+            <div class="flex items-center gap-2">
+                <!-- Role Switcher -->
+                <div class="bg-slate-200/75 p-0.5 rounded-lg flex items-center text-xs font-semibold">
+                    <button onclick="setRole('OWNER')" id="roleOwnerBtn" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer">
+                        <i class="ph-fill ph-shield-check text-emerald-600"></i>
+                        <span>Chủ cửa hàng (Xem giá vốn)</span>
+                    </button>
+                    <button onclick="setRole('SALES')" id="roleSalesBtn" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition-all cursor-pointer">
+                        <i class="ph-bold ph-user text-slate-500"></i>
+                        <span>Nhân viên bán (Ẩn giá vốn)</span>
+                    </button>
+                </div>
+
+                <button onclick="refreshMarketPrices()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 shadow-2xs text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer">
+                    <i id="refreshRadarIcon" class="ph-bold ph-arrows-clockwise text-indigo-600"></i>
+                    <span>Quét giá thị trường</span>
+                </button>
+
+                <button onclick="openSaleTagModal()" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white shadow-2xs text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer">
+                    <i class="ph-bold ph-printer text-sm"></i>
+                    <span>In tem giá xả đỏ</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. ULTRA-MINIMAL 4 KPI CARDS (Strict 3-line structure, No wrapping currency units) -->
+        <section class="grid grid-cols-4 gap-4">
+            
+            <!-- KPI 1: VỐN DỰ KIẾN THU HỒI (FR-CLR-01) -->
+            <div class="kpi-card bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2 whitespace-nowrap">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+                        VỐN DỰ KIẾN THU HỒI
+                    </span>
+                    <span class="bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[11px] font-semibold px-2 py-0.5 rounded">
+                        Đạt 68% chỉ tiêu
+                    </span>
+                </div>
+                <div class="my-2 flex items-baseline gap-2 whitespace-nowrap tabular-nums">
+                    <span id="kpiTotalRecovery" class="text-2xl font-bold tracking-tight text-slate-900">539,0 triệu đ</span>
+                    <span class="text-xs font-medium text-slate-400">36 máy · 4 mã</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-500 whitespace-nowrap">
+                    <span>Tiền mặt gốc quay về két</span>
+                    <span class="font-semibold text-indigo-600">Giải phóng 28m² kho</span>
+                </div>
+            </div>
+
+            <!-- KPI 2: LỢI NHUẬN GỘP KỲ VỌNG -->
+            <div class="kpi-card bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2 whitespace-nowrap">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        LỢI NHUẬN GỘP KỲ VỌNG
+                    </span>
+                    <span id="kpiMarginPill" class="bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[11px] font-semibold px-2 py-0.5 rounded">
+                        Biên lãi 11,9%
+                    </span>
+                </div>
+                <div class="my-2 flex items-baseline gap-2 whitespace-nowrap tabular-nums">
+                    <span id="kpiTotalProfit" class="text-2xl font-bold tracking-tight text-emerald-600">+64,2 triệu đ</span>
+                    <span id="kpiRoiText" class="text-xs font-medium text-slate-400">Sinh lời vốn: +15,8%</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-500 whitespace-nowrap">
+                    <span>Bảo toàn lãi dương khi xả</span>
+                    <span class="font-semibold text-emerald-700">0 mã phải cắt lỗ</span>
+                </div>
+            </div>
+
+            <!-- KPI 3: MỨC ĐỘ RẺ HƠN THỊ TRƯỜNG -->
+            <div class="kpi-card bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2 whitespace-nowrap">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        LỢI THẾ GIÁ SO VỚI ĐỐI THỦ
+                    </span>
+                    <span class="bg-amber-50 text-amber-800 border border-amber-200/70 text-[11px] font-semibold px-2 py-0.5 rounded flex items-center gap-1">
+                        <i class="ph-fill ph-fire text-amber-600"></i> Ưu thế vượt trội
+                    </span>
+                </div>
+                <div class="my-2 flex items-baseline gap-2 whitespace-nowrap tabular-nums">
+                    <span id="kpiPaiHero" class="text-2xl font-bold tracking-tight text-amber-600">Rẻ hơn 7,2%</span>
+                    <span class="text-xs font-medium text-slate-400">so với thị trường</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-500 whitespace-nowrap">
+                    <span>Thấp hơn siêu thị TB <strong class="text-slate-800">1,68 tr/máy</strong></span>
+                    <span class="text-emerald-700 font-semibold">Đã làm tròn ..90k</span>
+                </div>
+            </div>
+
+            <!-- KPI 4: CHIẾN DỊCH XẢ ĐANG CHẠY -->
+            <div onclick="openCampaignListModal()" class="kpi-card cursor-pointer bg-white rounded-xl p-4 border border-slate-200/90 hover:border-slate-300 shadow-2xs flex flex-col justify-between group">
+                <div class="flex items-center justify-between gap-2 whitespace-nowrap">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+                        CHIẾN DỊCH XẢ ĐANG CHẠY
+                    </span>
+                    <span class="bg-blue-50 text-blue-700 border border-blue-200/70 text-[11px] font-semibold px-2 py-0.5 rounded">
+                        Đồng bộ quầy bán
+                    </span>
+                </div>
+                <div class="my-2 flex items-baseline gap-2 whitespace-nowrap tabular-nums">
+                    <span id="kpiActiveCampaigns" class="text-2xl font-bold tracking-tight text-slate-900">2 Đang chạy</span>
+                    <span id="kpiPendingCampaigns" class="text-xs font-semibold text-amber-600">· 2 Chờ duyệt</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-500 whitespace-nowrap">
+                    <span>Chiến dịch: Xả tồn Thu-Đông</span>
+                    <span class="font-semibold text-slate-800 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
+                        Xem tiến độ <i class="ph-bold ph-arrow-right text-[11px]"></i>
+                    </span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 3. COMPACT HORIZONTAL 4-SKU SELECTOR BAR (Replaces bloated 6-line SKU cards) -->
+        <section class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs">
+            <div class="flex items-center justify-between mb-2.5 px-1 whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                        <i class="ph-bold ph-Crosshair text-indigo-600 text-sm"></i>
+                        CHỌN THIẾT BỊ XẢ TỒN ĐỂ PHÂN TÍCH KỊCH BẢN & ĐỊNH GIÁ (4 MÃ ĐỀ XUẤT)
+                    </span>
+                </div>
+                <span class="text-xs text-slate-400">Bấm vào từng thiết bị để chuyển đổi 4 kịch bản khuyến mại và Radar đối thủ bên dưới</span>
+            </div>
+
+            <div id="skuSelectorGrid" class="grid grid-cols-4 gap-3">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </section>
+
+        <!-- 4. BALANCED 2-COLUMN WORKSPACE (Left 7 cols: 4 Tactics + Live Financial Simulator | Right 5 cols: Market Price Radar + Psychological Pricing) -->
+        <section class="grid grid-cols-12 gap-4 items-start">
+
+            <!-- LEFT COLUMN (7 COLS): 4 KỊCH BẢN KHUYẾN MẠI & MÔ PHỎNG DÒNG TIỀN (FR-CLR-02, FR-CLR-03, FR-CLR-04) -->
+            <div class="col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex flex-col overflow-hidden">
+                
+                <!-- Section Header -->
+                <div class="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-2 whitespace-nowrap bg-slate-50/60">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-800">1. Chọn kịch bản khuyến mại xả hàng</h2>
+                            <span id="selectedSkuHeaderBadge" class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-slate-200/80 text-slate-800">TV-LG-55C3</span>
+                        </div>
+                        <p id="selectedSkuReasonText" class="text-xs text-slate-500 mt-0.5">
+                            Lý do xả: Tồn 28 máy (44 ngày 0 đơn) · Mục tiêu giải phóng <strong class="text-slate-800">10 máy</strong> để đưa tồn về trần an toàn.
+                        </p>
+                    </div>
+                    <!-- Legend for mini bar inside each tactic -->
+                    <div class="flex items-center gap-3 text-[11px] text-slate-500 shrink-0">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2 rounded-xs bg-slate-700 inline-block"></span> Vốn thu hồi</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2 rounded-xs bg-emerald-500 inline-block"></span> Lãi gộp ròng</span>
+                    </div>
+                </div>
+
+                <!-- 4 Tactic Rows (Includes integrated Capital vs Profit progress bar - zero redundant chart needed!) -->
+                <div id="tacticsContainer" class="p-4 space-y-2.5 divide-y-0">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- INTEGRATED LIVE FINANCIAL SIMULATOR (100% Clean Vietnamese Labels, No Raw Code/LaTeX) -->
+                <div class="mx-4 mb-4 p-4 rounded-xl bg-slate-50 border border-slate-200/90 space-y-3.5">
+                    
+                    <!-- Simulator Top Header & Quick Test Presets -->
+                    <div class="flex items-center justify-between gap-2 whitespace-nowrap">
+                        <div class="flex items-center gap-2">
+                            <i class="ph-bold ph-sliders-horizontal text-indigo-600 text-sm"></i>
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-800">Bảng mô phỏng dòng tiền tức thời</span>
+                            <span id="simActiveTacticBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/60">
+                                Đang tính theo Phương án 2
+                            </span>
+                        </div>
+                        <!-- Quick Presets in Clean Vietnamese -->
+                        <div class="flex items-center gap-1.5 text-[11px]">
+                            <button onclick="resetSimulatorToTacticDefault()" class="px-2.5 py-1 rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/90 font-medium cursor-pointer transition-colors">
+                                Mặc định theo phương án
+                            </button>
+                            <button onclick="applySuggestedRadarPriceToSim()" class="px-2.5 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/90 font-semibold cursor-pointer transition-colors flex items-center gap-1">
+                                <i class="ph-fill ph-lightning text-amber-600"></i> Khớp giá gợi ý đối thủ
+                            </button>
+                            <button onclick="triggerCutLossSimulation()" class="px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/90 font-medium cursor-pointer transition-colors" title="Mô phỏng kịch bản giảm giá sâu dưới giá vốn nhập kho">
+                                Mô phỏng cắt lỗ (-5% dưới vốn)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Two Interactive Sliders on 1 Row: Selling Price Adjustment + Target Quantity Slider -->
+                    <div class="grid grid-cols-12 gap-4 items-center bg-white p-3.5 rounded-lg border border-slate-200/80">
+                        
+                        <!-- Control 1: Selling Price / Extra Discount Adjustment (7 cols) -->
+                        <div class="col-span-7 space-y-2 pr-3 border-r border-slate-100">
+                            <div class="flex items-center justify-between text-xs whitespace-nowrap">
+                                <span class="font-semibold text-slate-700">Điều chỉnh giá bán thêm:</span>
+                                <div class="flex items-center gap-1.5 tabular-nums">
+                                    <span id="simPriceDisplay" class="font-bold text-sm text-slate-900">26,99 tr/máy</span>
+                                    <span id="simDiscountPctBadge" class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">Giảm 3,6% so với niêm yết</span>
+                                </div>
+                            </div>
+                            <input 
+                                type="range" 
+                                id="simPriceSlider" 
+                                min="20.0" 
+                                max="27.99" 
+                                step="0.1" 
+                                value="26.99"
+                                oninput="handlePriceSliderChange(this.value)"
+                                class="w-full"
+                            >
+                            <div class="flex items-center justify-between text-[10px] text-slate-500 whitespace-nowrap tabular-nums">
+                                <span id="sliderMinLabel">Mức cắt lỗ: 20,00 tr</span>
+                                <span id="sliderFloorLabel" class="text-rose-600 font-semibold">Giá vốn hòa vốn: 22,50 tr</span>
+                                <span id="sliderMapLabel" class="text-amber-700 font-medium">Giá sàn hãng: 24,50 tr</span>
+                                <span id="sliderMaxLabel">Giá niêm yết: 27,99 tr</span>
+                            </div>
+                        </div>
+
+                        <!-- Control 2: Target Clearance Quantity Slider + Stepper (5 cols) -->
+                        <div class="col-span-5 space-y-2 pl-1">
+                            <div class="flex items-center justify-between text-xs whitespace-nowrap">
+                                <span class="font-semibold text-slate-700">Số lượng máy xả mục tiêu:</span>
+                                <span id="simMaxStockLabel" class="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded tabular-nums">10 / 28 máy tồn</span>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <button onclick="adjustSimQty(-1)" class="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center cursor-pointer shrink-0">-</button>
+                                <input 
+                                    type="range" 
+                                    id="simQtySlider" 
+                                    min="1" 
+                                    max="28" 
+                                    step="1" 
+                                    value="10"
+                                    oninput="handleQtySliderChange(this.value)"
+                                    class="w-full flex-1"
+                                >
+                                <button onclick="adjustSimQty(1)" class="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center cursor-pointer shrink-0">+</button>
+                            </div>
+                            <div class="flex items-center justify-between text-[10px] text-slate-500 whitespace-nowrap tabular-nums">
+                                <span>Đang chọn xả: <strong id="simQtyValue" class="text-slate-900">10 máy</strong></span>
+                                <span>Giữ lại tồn an toàn: <strong id="simRemainingStock" class="text-slate-800">18 máy</strong></span>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- CLEAN VIETNAMESE ALERT BANNERS (Manufacturer Floor Price & Below-Cost Capital Protection) -->
+                    <div id="mapPolicyAlertBanner" class="hidden p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs items-start gap-2.5">
+                        <i class="ph-fill ph-warning-octagon text-amber-600 text-base shrink-0 mt-0.5"></i>
+                        <div class="flex-1">
+                            <div class="font-bold">Cảnh báo chạm giá sàn hãng quy định</div>
+                            <p class="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                                Mức giá giảm trực tiếp đang thấp hơn giá bán tối thiểu do Hãng quy định (<strong id="mapFloorValueText">24,50 tr</strong>). Hệ thống gợi ý chuyển sang <strong>Phương án 2 (Bán Combo tặng kèm phụ kiện)</strong> để giữ nguyên giá niêm yết trên hóa đơn và không bị hãng cắt thưởng quý.
+                            </p>
+                        </div>
+                        <button onclick="selectTactic(2)" class="px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-800 text-white font-semibold text-[11px] whitespace-nowrap cursor-pointer shrink-0">
+                            Chuyển sang Phương án 2
+                        </button>
+                    </div>
+
+                    <div id="capitalProtectionBanner" class="hidden p-3 rounded-lg bg-rose-50 border-2 border-rose-500 text-rose-900 text-xs items-start gap-2.5">
+                        <i class="ph-fill ph-shield-warning text-rose-600 text-lg shrink-0 mt-0.5"></i>
+                        <div class="flex-1">
+                            <div class="font-bold uppercase">Cảnh báo bán dưới giá vốn (Thua lỗ vốn gốc)</div>
+                            <p id="capitalLossDesc" class="text-[11px] text-rose-800 mt-0.5 leading-relaxed">
+                                Kịch bản này đang bán thấp hơn giá vốn nhập kho và dự kiến làm lỗ <strong>13,00 triệu đ</strong>. Bắt buộc <strong>Chủ cửa hàng</strong> xác nhận phê duyệt cắt lỗ trước khi áp dụng!
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 4 Financial Output Boxes on 1 Crisp Horizontal Row (Zero raw variables, clean Vietnamese calculations) -->
+                    <div class="grid grid-cols-4 gap-2.5">
+                        <div class="bg-white p-3 rounded-lg border border-slate-200/90 whitespace-nowrap tabular-nums">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">DOANH THU DỰ KIẾN</div>
+                            <div id="simBoxRevenue" class="text-base font-bold text-slate-900 mt-1">269,90 tr</div>
+                            <div id="simBoxRevenueSub" class="text-[11px] text-slate-500 mt-0.5">Khách trả (10 máy × 26,99 tr)</div>
+                        </div>
+
+                        <div class="bg-white p-3 rounded-lg border border-slate-200/90 whitespace-nowrap tabular-nums">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">VỐN GỐC THU HỒI VỀ KÉT</div>
+                            <div id="simBoxCapital" class="text-base font-bold text-slate-800 mt-1">225,00 tr</div>
+                            <div id="simBoxCapitalSub" class="text-[11px] text-slate-500 mt-0.5">10 máy × 22,50 tr giá vốn</div>
+                        </div>
+
+                        <div class="bg-white p-3 rounded-lg border border-slate-200/90 whitespace-nowrap tabular-nums">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">CHI PHÍ QUÀ TẶNG & KM</div>
+                            <div id="simBoxPromoCost" class="text-base font-bold text-rose-600 mt-1">2,20 tr</div>
+                            <div id="simBoxPromoSub" class="text-[11px] text-slate-500 mt-0.5">220.000 đ × 10 máy</div>
+                        </div>
+
+                        <div id="simBoxProfitContainer" class="bg-emerald-50/80 p-3 rounded-lg border border-emerald-200 whitespace-nowrap tabular-nums">
+                            <div id="simBoxProfitLabel" class="text-[10px] font-bold uppercase tracking-wider text-emerald-800">LỢI NHUẬN GỘP THỰC THU</div>
+                            <div id="simBoxNetProfit" class="text-base font-bold text-emerald-700 mt-1">+42,70 tr</div>
+                            <div id="simBoxRoiMargin" class="text-[11px] font-semibold text-emerald-700 mt-0.5">Biên lãi: 15,8% · Lãi vốn: +19,0%</div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Card Footer: Campaign Approval Actions -->
+                <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-between gap-4 whitespace-nowrap">
+                    <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                        <input type="checkbox" checked class="rounded border-slate-300 text-slate-900 focus:ring-0">
+                        <span>Tự động dừng chương trình khi đã xả đủ <strong id="footerAutoStopQty" class="text-slate-800">10 máy</strong></span>
+                    </label>
+
+                    <div class="flex items-center gap-2.5">
+                        <button onclick="saveDraftCampaign()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer">
+                            Lưu bản nháp
+                        </button>
+                        <button id="approveCampaignBtn" onclick="approveAndPushToPOS()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer">
+                            <i class="ph-bold ph-rocket-launch text-sm"></i>
+                            <span id="approveCampaignBtnText">Phê duyệt & Áp dụng lên quầy bán hàng</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- RIGHT COLUMN (5 COLS): RADAR ĐỐI CHIẾU GIÁ THỊ TRƯỜNG & ĐỊNH GIÁ TÂM LÝ -->
+            <div class="col-span-5 flex flex-col gap-4">
+
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs flex flex-col overflow-hidden">
+                    
+                    <!-- Radar Header -->
+                    <div class="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-2 bg-slate-50/60 whitespace-nowrap">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <i class="ph-fill ph-radar text-rose-600 text-base"></i>
+                                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-800">2. Radar Đối chiếu Giá Thị Trường & Ngưỡng Sàn</h2>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                Quét tự động từ Điện Máy Xanh, MediaMart & Đại lý Online
+                            </p>
+                        </div>
+                        <span id="radarTimestampBadge" class="text-[11px] font-medium text-slate-500 bg-white border border-slate-200 px-2 py-1 rounded-md flex items-center gap-1">
+                            <i class="ph-bold ph-clock text-emerald-600"></i> 10 phút trước
+                        </span>
+                    </div>
+
+                    <!-- Competitor Benchmark Rows -->
+                    <div id="competitorListContainer" class="p-4 space-y-2.5">
+                        <!-- Populated via JS -->
+                    </div>
+
+                    <!-- VISUAL PRICE RULER (Shows Floor Cost vs Suggested Price vs Competitor Prices) -->
+                    <div class="px-5 py-3 bg-slate-50/90 border-y border-slate-200/80 space-y-2">
+                        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                            <span>Thang định vị giá & Ngưỡng sàn hòa vốn</span>
+                            <span id="priceMarginHeadroomText" class="text-emerald-700">Dư địa lãi trên giá vốn: +3,39 tr/máy</span>
+                        </div>
+                        <!-- Visual Bar Scale -->
+                        <div class="relative h-2.5 bg-slate-200 rounded-full overflow-hidden flex">
+                            <div class="bg-rose-200 h-full" style="width: 28%" title="Vùng dưới giá vốn (Cấm bán)"></div>
+                            <div class="bg-emerald-200 h-full" style="width: 42%" title="Vùng giá xả tối ưu có lãi"></div>
+                            <div class="bg-slate-300 h-full" style="width: 30%" title="Vùng giá cao của Siêu thị"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] font-medium text-slate-500 whitespace-nowrap tabular-nums">
+                            <span class="text-rose-600 font-bold flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
+                                <span id="rulerFloorText">Sàn hòa vốn: 22,50 tr</span>
+                            </span>
+                            <span class="text-emerald-700 font-bold flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                                <span id="rulerSuggestedText">Giá gợi ý: 25,89 tr</span>
+                            </span>
+                            <span class="text-slate-600 flex items-center gap-1">
+                                <span id="rulerOnlineText">Đại lý Online: 26,20 tr</span>
+                            </span>
+                            <span class="text-slate-700 font-semibold flex items-center gap-1">
+                                <span id="rulerDmxText">ĐMX: 28,99 tr</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- PSYCHOLOGICAL OPTIMAL PRICE BOX - Connected directly to Left Simulator! -->
+                    <div class="p-4 bg-white">
+                        <div class="p-4 rounded-xl border-2 border-rose-500/90 bg-rose-50/35 space-y-3">
+                            
+                            <div class="flex items-start justify-between gap-2 whitespace-nowrap">
+                                <div>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">MỨC GIÁ XẢ GỢI Ý TỐI ƯU</span>
+                                        <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 border border-rose-200">Làm tròn tâm lý ..90k</span>
+                                    </div>
+                                    <div class="text-xs text-slate-600 mt-1 flex items-center gap-1.5">
+                                        <span id="boxPaiBadge" class="inline-flex items-center gap-1 font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded text-[11px]">
+                                            🔥 Rẻ hơn thị trường 7,2%
+                                        </span>
+                                        <span id="boxCheapestNote" class="text-[11px] text-slate-600">· Rẻ nhất khu vực Cầu Giấy</span>
+                                    </div>
+                                </div>
+
+                                <!-- Non-wrapping Hero Suggested Price -->
+                                <div class="text-right tabular-nums whitespace-nowrap">
+                                    <div id="suggestedPriceHero" class="text-2xl font-bold tracking-tight text-rose-600">25.890.000 đ</div>
+                                    <div id="suggestedUnitProfitText" class="text-xs font-semibold text-emerald-700 mt-0.5">
+                                        Lãi ròng: +3,39 tr/máy (13,1%)
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="suggestedComparisonSummary" class="text-xs text-slate-600 bg-white/90 px-3 py-2 rounded-lg border border-rose-200/70 flex items-center justify-between whitespace-nowrap tabular-nums">
+                                <span>So với ĐMX: <strong class="text-emerald-700">Rẻ hơn 3,10 tr</strong></span>
+                                <span class="text-slate-300">|</span>
+                                <span>So với Đại lý Online: <strong class="text-emerald-700">Rẻ hơn 310.000 đ</strong></span>
+                            </div>
+
+                            <!-- Direct Sync Button: Resolves discrepancy between Left & Right columns! -->
+                            <div class="flex items-center gap-2 pt-0.5">
+                                <button onclick="applySuggestedRadarPriceToSim()" id="syncRadarPriceBtn" class="flex-1 py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap">
+                                    <i class="ph-fill ph-magic-wand text-amber-400 text-sm"></i>
+                                    <span id="syncRadarPriceBtnText">Áp dụng mức giá 25,89 tr này vào bảng mô phỏng</span>
+                                </button>
+                                <button onclick="openSaleTagModal()" class="py-2 px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap" title="In tem kệ giá xả đỏ">
+                                    <i class="ph-bold ph-tag text-rose-600"></i>
+                                    <span>Xem tem giá</span>
+                                </button>
+                            </div>
+
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Compact Expert Insight Card -->
+                <div class="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 mt-0.5">
+                        <i class="ph-fill ph-lightbulb-filament text-base"></i>
+                    </div>
+                    <div class="text-xs space-y-1">
+                        <div class="font-bold text-slate-800">Nhận định chiến lược từ Hệ thống</div>
+                        <p id="aiStrategicNote" class="text-slate-600 leading-relaxed">
+                            Khách mua <strong>Tivi OLED 55 inch</strong> rất nhạy cảm với phí lắp đặt và phụ kiện. Chọn <strong>Phương án 2 (Bán Combo Giá treo xoay + Lắp đặt)</strong> giúp giữ biên lãi <strong>15,8% (+42,7 tr)</strong> mà không làm rớt giá trị thương hiệu cửa hàng.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- MODAL 1: PREVIEW TEM GIÁ XẢ ĐỎ (RED SALE TAG PRINT PREVIEW - FR-CLR-06) -->
+    <div id="saleTagModal" onclick="closeSaleTagModal()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div onclick="event.stopPropagation()" class="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-printer text-rose-400 text-lg"></i>
+                    <h3 class="font-bold text-sm">Mẫu In Tem Giá Xả Đỏ Dán Kệ (Khổ A6)</h3>
+                </div>
+                <button onclick="closeSaleTagModal()" class="text-slate-400 hover:text-white cursor-pointer">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+
+            <!-- Realistic Physical Retail Price Tag Preview -->
+            <div class="p-6 bg-slate-100 flex justify-center">
+                <div class="w-full bg-white rounded-xl border-2 border-rose-600 shadow-md overflow-hidden">
+                    <div class="bg-rose-600 text-white px-4 py-2 flex items-center justify-between">
+                        <span class="font-extrabold text-xs tracking-wider uppercase flex items-center gap-1">
+                            <i class="ph-fill ph-lightning"></i> XẢ KHO THU HỒI VỐN
+                        </span>
+                        <span id="tagSkuCode" class="text-[11px] font-mono bg-rose-800/80 px-2 py-0.5 rounded">TV-LG-55C3</span>
+                    </div>
+                    <div class="p-4 space-y-3">
+                        <div id="tagProductName" class="font-bold text-sm text-slate-900 leading-snug">
+                            Smart Tivi OLED LG 4K 55 inch 55C3PSA
+                        </div>
+                        <div class="flex items-baseline justify-between border-y border-dashed border-slate-200 py-2.5 tabular-nums whitespace-nowrap">
+                            <div>
+                                <div class="text-[11px] text-slate-400">Giá niêm yết cũ:</div>
+                                <div id="tagOldPrice" class="text-sm font-semibold text-slate-400 line-through">27.990.000 đ</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-[10px] font-bold uppercase text-rose-600">GIÁ XẢ ĐẶC BIỆT</div>
+                                <div id="tagNewPrice" class="text-2xl font-extrabold text-rose-600">26.990.000 đ</div>
+                            </div>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-200/80 rounded-lg p-2.5 text-xs text-amber-900 flex items-center gap-2">
+                            <i class="ph-fill ph-gift text-amber-600 text-base shrink-0"></i>
+                            <span id="tagPromoNote" class="font-semibold">Tặng kèm: Giá treo xoay Vogel + Miễn phí công lắp đặt</span>
+                        </div>
+                        <div class="flex items-center justify-between pt-1 text-[11px] text-slate-500">
+                            <span>Điện Máy Anh Tâm · 108 Cầu Giấy</span>
+                            <span class="font-semibold text-slate-700 flex items-center gap-1">
+                                <i class="ph-bold ph-qr-code text-sm"></i> Quét tra Serial
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 bg-white border-t border-slate-200 flex items-center justify-between">
+                <span class="text-xs text-slate-500">Số lượng tem in: <strong class="text-slate-800">2 bản (Kệ A1 & Sảnh)</strong></span>
+                <div class="flex items-center gap-2">
+                    <button onclick="closeSaleTagModal()" class="px-3.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Đóng</button>
+                    <button onclick="confirmPrintTag()" class="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                        <i class="ph-bold ph-printer"></i> In ngay ra máy in nhiệt
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: ACTIVE CAMPAIGNS LIST -->
+    <div id="campaignModal" onclick="closeCampaignListModal()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div onclick="event.stopPropagation()" class="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-megaphone text-emerald-400 text-lg"></i>
+                    <h3 class="font-bold text-sm">Danh sách Chiến dịch Xả kho đang theo dõi</h3>
+                </div>
+                <button onclick="closeCampaignListModal()" class="text-slate-400 hover:text-white cursor-pointer">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+            <div id="campaignModalBody" class="p-5 space-y-2.5 max-h-96 overflow-y-auto text-xs">
+                <!-- Populated via JS -->
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeCampaignListModal()" class="px-4 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- APPLICATION LOGIC (Full SRS Implementation: FR-CLR-01 to FR-CLR-06, ERR_CLR_001, ERR_CLR_002) -->
+    <script>
+        let currentRole = 'OWNER'; // 'OWNER' or 'SALES' (FR-CLR-01 & ERR_CLR_001)
+        let activeSkuId = 'TV-LG-55C3';
+        let selectedTacticId = 2; // Default to Best-Fit Tactic 2
+        let simCustomPrice = 26.99; // in millions
+        let simTargetQty = 10;
+
+        const clearanceSkus = [
+            {
+                id: 'TV-LG-55C3',
+                name: 'Smart Tivi OLED LG 4K 55" 55C3PSA',
+                shortName: 'Smart Tivi OLED LG 4K 55" 55C3PSA',
+                category: 'Tivi OLED',
+                unit: 'máy',
+                soh: 28,
+                targetClear: 10,
+                costPrice: 22.50,
+                listPrice: 27.99,
+                mapFloor: 24.50, // Hãng LG cam kết giá sàn MAP 24.5tr
+                suggestedPrice: 25.89, // Psychological .90.000đ
+                paiPercent: '+7,2%',
+                reasonText: 'Lý do xả: Tồn 28 máy (44 ngày 0 đơn) · Mục tiêu giải phóng 10 máy để đưa tồn về trần an toàn (18 máy).',
+                tagLabel: '⭐ Đề xuất: Bán Combo Giá treo',
+                tagTone: 'emerald',
+                campaignStatus: 'PENDING', // 'PENDING' or 'ACTIVE'
+                aiNote: 'Khách mua <strong>Tivi OLED 55 inch</strong> rất nhạy cảm với phí lắp đặt và phụ kiện. Chọn <strong>Phương án 2 (Bán Combo Giá treo xoay + Lắp đặt)</strong> giúp giữ biên lãi <strong>15,8% (+42,7 tr)</strong> mà không làm rớt giá trị thương hiệu cửa hàng.',
+                competitors: [
+                    { name: 'Điện Máy Xanh (ĐMX)', dot: 'bg-blue-600', price: 28.99, note: 'Kèm công lắp + Tặng 1 năm BH', diffLabel: 'Cao hơn mình +3,10 tr' },
+                    { name: 'MediaMart Hai Bà Trưng', dot: 'bg-rose-600', price: 27.49, note: 'Tặng phiếu mua hàng 500k', diffLabel: 'Cao hơn mình +1,60 tr' },
+                    { name: 'Đại lý Online Min (Shopee Mall)', dot: 'bg-amber-500', price: 26.20, note: 'Giá tại kho, chưa gồm phí lắp đặt', diffLabel: 'Cao hơn mình +310k' }
+                ],
+                tactics: [
+                    {
+                        id: 1,
+                        title: 'Phương án 1: Giảm tiền mặt trực tiếp (-10%)',
+                        subNote: 'Xả nhanh nhất · Khách thích trừ thẳng tiền mặt',
+                        sellPrice: 25.19,
+                        promoCostPerUnit: 0,
+                        promoCostLabel: '0 đ/máy',
+                        isRecommended: false
+                    },
+                    {
+                        id: 2,
+                        title: 'Phương án 2: Bán Combo Tivi + Giá treo Vogel + Công lắp',
+                        subNote: 'Mã quà: PK-GIATREO-55 (Vốn 140k) + DV-LAPDAT (80k) · Khách thấy lời 1,8 tr',
+                        sellPrice: 26.99,
+                        promoCostPerUnit: 0.22,
+                        promoCostLabel: '220k/máy',
+                        isRecommended: true
+                    },
+                    {
+                        id: 3,
+                        title: 'Phương án 3: Tặng gói Bảo hành mở rộng 24 tháng + Vệ sinh',
+                        subNote: 'Giữ giá bán cao · Chi phí bảo hành nội bộ thấp',
+                        sellPrice: 27.49,
+                        promoCostPerUnit: 0.15,
+                        promoCostLabel: '150k/máy',
+                        isRecommended: false
+                    },
+                    {
+                        id: 4,
+                        title: 'Phương án 4: Tài trợ Trả góp 0% lãi suất (Chịu phí 2.5%)',
+                        subNote: 'Rất hút khách mua trả góp dịp cuối năm, tỷ lệ duyệt 92%',
+                        sellPrice: 26.99,
+                        promoCostPerUnit: 0.675,
+                        promoCostLabel: '675k/máy',
+                        isRecommended: false
+                    }
+                ]
+            },
+            {
+                id: 'ML-PN-XPU12',
+                name: 'Điều hòa Panasonic Inverter 1.5HP XPU12XKH-8',
+                shortName: 'Panasonic Inverter 1.5HP XPU12XKH-8',
+                category: 'Điều hòa',
+                unit: 'bộ',
+                soh: 23,
+                targetClear: 13,
+                costPrice: 11.00,
+                listPrice: 13.90,
+                mapFloor: 11.80,
+                suggestedPrice: 12.19,
+                paiPercent: '+6,8%',
+                reasonText: 'Lý do xả: Hàng 1 chiều lạnh hết mùa hè (Cầu giảm 68%) · Cần xả 13 bộ để thu hồi 143 tr vốn trước mùa đông.',
+                tagLabel: '🍂 Trái mùa · Tặng gói vệ sinh',
+                tagTone: 'amber',
+                campaignStatus: 'PENDING',
+                aiNote: 'Mùa Thu–Đông khách ngại lắp điều hòa 1 chiều. <strong>Phương án 2 (Giảm nhẹ + Tặng vật tư ống đồng & 2 lần vệ sinh)</strong> giúp chốt đơn các hộ gia đình hoàn thiện nhà mới cuối năm.',
+                competitors: [
+                    { name: 'Điện Máy Xanh (ĐMX)', dot: 'bg-blue-600', price: 13.69, note: 'Tặng 50% chi phí ống đồng', diffLabel: 'Cao hơn mình +1,50 tr' },
+                    { name: 'MediaMart Cầu Giấy', dot: 'bg-rose-600', price: 12.99, note: 'Bao công lắp đặt tiêu chuẩn', diffLabel: 'Cao hơn mình +800k' },
+                    { name: 'Đại lý Online Min (Kho Sỉ)', dot: 'bg-amber-500', price: 12.45, note: 'Chỉ giao máy, không lắp đặt', diffLabel: 'Cao hơn mình +260k' }
+                ],
+                tactics: [
+                    {
+                        id: 1,
+                        title: 'Phương án 1: Giảm giá tiền mặt trực tiếp (-12%)',
+                        subNote: 'Hạ giá sâu để đẩy nhanh 13 bộ tồn cuối vụ hè',
+                        sellPrice: 12.19,
+                        promoCostPerUnit: 0,
+                        promoCostLabel: '0 đ/bộ',
+                        isRecommended: false
+                    },
+                    {
+                        id: 2,
+                        title: 'Phương án 2: Combo Tặng 3m Ống đồng + Công lắp + Vệ sinh',
+                        subNote: 'Vật tư sẵn kho + Thợ nhà rảnh mùa thấp điểm (Chi phí gốc 320k)',
+                        sellPrice: 12.89,
+                        promoCostPerUnit: 0.32,
+                        promoCostLabel: '320k/bộ',
+                        isRecommended: true
+                    },
+                    {
+                        id: 3,
+                        title: 'Phương án 3: Tặng gói Bảo dưỡng 2 năm + Phiếu mua hàng',
+                        subNote: 'Tăng tỷ lệ quay lại mua thiết bị mùa đông',
+                        sellPrice: 12.99,
+                        promoCostPerUnit: 0.25,
+                        promoCostLabel: '250k/bộ',
+                        isRecommended: false
+                    },
+                    {
+                        id: 4,
+                        title: 'Phương án 4: Trả góp 0% lãi suất qua thẻ tín dụng',
+                        subNote: 'Cửa hàng tài trợ phí chuyển đổi 2,5%',
+                        sellPrice: 12.79,
+                        promoCostPerUnit: 0.32,
+                        promoCostLabel: '320k/bộ',
+                        isRecommended: false
+                    }
+                ]
+            },
+            {
+                id: 'TL-SS-647L',
+                name: 'Tủ lạnh Samsung Side by Side 647L RS62R5001M9',
+                shortName: 'Samsung Side-by-Side 647L RS62R5001',
+                category: 'Tủ lạnh',
+                unit: 'chiếc',
+                soh: 16,
+                targetClear: 8,
+                costPrice: 14.90,
+                listPrice: 18.50,
+                mapFloor: 15.90,
+                suggestedPrice: 16.49,
+                paiPercent: '+7,5%',
+                reasonText: 'Lý do xả: Chiếm 12m² diện tích sảnh chính · Xả 8 chiếc để lấy mặt bằng trưng bày dòng tủ Tết 2027.',
+                tagLabel: '💳 Đề xuất: Trả góp 0% lãi suất',
+                tagTone: 'blue',
+                campaignStatus: 'ACTIVE',
+                aiNote: 'Tủ lạnh Side-by-Side kích thước lớn đang chiếm <strong>12m² sảnh chính</strong>. Hỗ trợ <strong>Trả góp 0% + Miễn phí vận chuyển cẩu tầng</strong> giúp giải phóng mặt bằng nhanh nhất.',
+                competitors: [
+                    { name: 'Điện Máy Xanh (ĐMX)', dot: 'bg-blue-600', price: 18.49, note: 'Giao hàng miễn phí tận nhà', diffLabel: 'Cao hơn mình +2,00 tr' },
+                    { name: 'MediaMart / Pico', dot: 'bg-rose-600', price: 17.69, note: 'Tặng bộ hộp thủy tinh Lock&Lock', diffLabel: 'Cao hơn mình +1,20 tr' },
+                    { name: 'Đại lý Online Min', dot: 'bg-amber-500', price: 16.85, note: 'Chưa gồm phí bê vác lên tầng', diffLabel: 'Cao hơn mình +360k' }
+                ],
+                tactics: [
+                    {
+                        id: 1,
+                        title: 'Phương án 1: Giảm tiền mặt trực tiếp (-10,8%)',
+                        subNote: 'Giá xả ngang kho sỉ online để giải phóng nhanh 12m² sảnh',
+                        sellPrice: 16.49,
+                        promoCostPerUnit: 0,
+                        promoCostLabel: '0 đ/chiếc',
+                        isRecommended: false
+                    },
+                    {
+                        id: 2,
+                        title: 'Phương án 2: Combo Tủ lạnh + Bộ nồi Inox + Ổn áp Lioa',
+                        subNote: 'Quà tặng gia dụng thiết thực dịp cuối năm (Giá vốn quà 350k)',
+                        sellPrice: 17.29,
+                        promoCostPerUnit: 0.35,
+                        promoCostLabel: '350k/chiếc',
+                        isRecommended: false
+                    },
+                    {
+                        id: 3,
+                        title: 'Phương án 3: Tặng gói Bảo hành 36 tháng + Vận chuyển VIP',
+                        subNote: 'Bao trọn gói bê vác & bảo hành mở rộng tại nhà',
+                        sellPrice: 17.19,
+                        promoCostPerUnit: 0.20,
+                        promoCostLabel: '200k/chiếc',
+                        isRecommended: false
+                    },
+                    {
+                        id: 4,
+                        title: 'Phương án 4: Tài trợ Trả góp 0% + Tặng bộ hộp bảo quản',
+                        subNote: 'Phù hợp nhất cho dòng Side-by-Side cao cấp (Đề xuất tối ưu)',
+                        sellPrice: 17.39,
+                        promoCostPerUnit: 0.42,
+                        promoCostLabel: '420k/chiếc',
+                        isRecommended: true
+                    }
+                ]
+            },
+            {
+                id: 'MG-LG-FV1409',
+                name: 'Máy giặt LG AI DD Inverter 9kg FV1409S4W',
+                shortName: 'Máy giặt LG Inverter 9kg FV1409S4W',
+                category: 'Máy giặt',
+                unit: 'chiếc',
+                soh: 10,
+                targetClear: 5,
+                costPrice: 7.40,
+                listPrice: 9.80,
+                mapFloor: 7.90,
+                suggestedPrice: 8.29,
+                paiPercent: '+7,4%',
+                reasonText: 'Lý do xả: Tồn chết 68 ngày 0 đơn do cất khuất ở Kho Tầng 2 · Hạ sảnh xả 5 chiếc thu hồi vốn.',
+                tagLabel: '⚡ Tồn chết 68 ngày · Xả thu vốn',
+                tagTone: 'rose',
+                campaignStatus: 'ACTIVE',
+                aiNote: 'Mã máy giặt này tồn lâu do <strong>nằm khuất ở kho tầng 2</strong>. Chỉ cần đưa 2 máy xuống sảnh chính kèm <strong>Combo Chân đế chống rung + Túi nước giặt</strong> là có thể chốt hết 5 chiếc trong tuần.',
+                competitors: [
+                    { name: 'Điện Máy Xanh (ĐMX)', dot: 'bg-blue-600', price: 9.49, note: 'Bao lắp đặt cơ bản', diffLabel: 'Cao hơn mình +1,20 tr' },
+                    { name: 'MediaMart', dot: 'bg-rose-600', price: 8.99, note: 'Tặng phiếu mua hàng 200k', diffLabel: 'Cao hơn mình +700k' },
+                    { name: 'Đại lý Online Min', dot: 'bg-amber-500', price: 8.55, note: 'Khách tự thuê thợ lắp nước', diffLabel: 'Cao hơn mình +260k' }
+                ],
+                tactics: [
+                    {
+                        id: 1,
+                        title: 'Phương án 1: Flash Sale Cuối Tuần giảm trực tiếp (-15%)',
+                        subNote: 'Đánh bật mọi đối thủ khu vực để thu tiền mặt ngay',
+                        sellPrice: 8.29,
+                        promoCostPerUnit: 0,
+                        promoCostLabel: '0 đ/chiếc',
+                        isRecommended: false
+                    },
+                    {
+                        id: 2,
+                        title: 'Phương án 2: Combo Máy giặt + Chân đế Inox + Lưới chống chuột',
+                        subNote: 'Phụ kiện biên lãi 65% bất kỳ khách mua máy giặt nào cũng cần',
+                        sellPrice: 8.79,
+                        promoCostPerUnit: 0.18,
+                        promoCostLabel: '180k/chiếc',
+                        isRecommended: true
+                    },
+                    {
+                        id: 3,
+                        title: 'Phương án 3: Tặng gói Vệ sinh lồng giặt 24 tháng + Lắp đặt',
+                        subNote: 'Tận dụng đội kỹ thuật nội bộ của cửa hàng',
+                        sellPrice: 8.69,
+                        promoCostPerUnit: 0.12,
+                        promoCostLabel: '120k/chiếc',
+                        isRecommended: false
+                    },
+                    {
+                        id: 4,
+                        title: 'Phương án 4: Hỗ trợ Trả góp 0% lãi suất kỳ hạn 6 tháng',
+                        subNote: 'Phí chuyển đổi thấp (2,0% giá trị máy)',
+                        sellPrice: 8.65,
+                        promoCostPerUnit: 0.17,
+                        promoCostLabel: '170k/chiếc',
+                        isRecommended: false
+                    }
+                ]
+            }
+        ];
+
+        function getActiveSku() {
+            return clearanceSkus.find(s => s.id === activeSkuId) || clearanceSkus[0];
+        }
+
+        function getActiveTactic() {
+            const sku = getActiveSku();
+            return sku.tactics.find(t => t.id === selectedTacticId) || sku.tactics[0];
+        }
+
+        function formatTr(val, digits = 2) {
+            return val.toFixed(digits).replace('.', ',') + ' tr';
+        }
+
+        function formatFullVnd(valInMillions) {
+            const vnd = Math.round(valInMillions * 1000000);
+            return vnd.toLocaleString('vi-VN') + ' đ';
+        }
+
+        // Switch Role (SRS Section 2 Role Matrix: OWNER vs SALES)
+        function setRole(role) {
+            currentRole = role;
+            const ownerBtn = document.getElementById('roleOwnerBtn');
+            const salesBtn = document.getElementById('roleSalesBtn');
+
+            if (role === 'OWNER') {
+                ownerBtn.className = "px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer";
+                salesBtn.className = "px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition-all cursor-pointer";
+                showToast("Đã chuyển sang góc nhìn Chủ cửa hàng (Hiển thị đầy đủ giá vốn & biên lợi nhuận).");
+            } else {
+                salesBtn.className = "px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer";
+                ownerBtn.className = "px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition-all cursor-pointer";
+                showToast("Đã chuyển sang góc nhìn Nhân viên bán hàng (Ẩn giá vốn & khóa quyền duyệt bán lỗ vốn).");
+            }
+
+            renderKpiRoleVisibility();
+            renderSkuSelectorBar();
+            renderTacticsList();
+            renderRadarColumn();
+            syncSimulatorControlsWithState();
+            updateSimulatorCalculations();
+        }
+
+        function renderKpiRoleVisibility() {
+            const totalRecoveryEl = document.getElementById('kpiTotalRecovery');
+            const totalProfitEl = document.getElementById('kpiTotalProfit');
+            const marginPillEl = document.getElementById('kpiMarginPill');
+            const roiTextEl = document.getElementById('kpiRoiText');
+
+            if (currentRole === 'SALES') {
+                totalRecoveryEl.innerHTML = `<span class="text-slate-400 text-lg"><i class="ph-fill ph-lock-key"></i> Bảo mật vốn</span>`;
+                totalProfitEl.innerHTML = `<span class="text-slate-400 text-lg"><i class="ph-fill ph-lock-key"></i> Chỉ Chủ cửa hàng</span>`;
+                marginPillEl.textContent = "Đã ẩn biên lãi";
+                roiTextEl.textContent = "Chế độ: Nhân viên bán";
+            } else {
+                totalRecoveryEl.textContent = "539,0 triệu đ";
+                totalProfitEl.textContent = "+64,2 triệu đ";
+                marginPillEl.textContent = "Biên lãi 11,9%";
+                roiTextEl.textContent = "Sinh lời vốn: +15,8%";
+            }
+
+            // Update campaign count KPI
+            const activeCount = clearanceSkus.filter(s => s.campaignStatus === 'ACTIVE').length;
+            const pendingCount = clearanceSkus.length - activeCount;
+            document.getElementById('kpiActiveCampaigns').textContent = `${activeCount} Đang chạy`;
+            document.getElementById('kpiPendingCampaigns').textContent = `· ${pendingCount} Chờ duyệt`;
+        }
+
+        // Render Row 2: Compact 4-SKU Selector Cards (3 crisp lines, zero wrap)
+        function renderSkuSelectorBar() {
+            const container = document.getElementById('skuSelectorGrid');
+            const badgeStyles = {
+                emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+                amber: 'bg-amber-50 text-amber-800 border-amber-200/80',
+                blue: 'bg-blue-50 text-blue-700 border-blue-200/80',
+                rose: 'bg-rose-50 text-rose-700 border-rose-200/80'
+            };
+
+            container.innerHTML = clearanceSkus.map(sku => {
+                const isSelected = sku.id === activeSkuId;
+                const cardBorder = isSelected
+                    ? 'border-2 border-slate-900 bg-slate-50/70 shadow-xs'
+                    : 'border border-slate-200/90 bg-white hover:border-slate-300';
+
+                const costText = currentRole === 'OWNER'
+                    ? `Vốn: <strong class="text-slate-700">${formatTr(sku.costPrice)}</strong>`
+                    : `Vốn: <span class="text-slate-400">Ẩn</span>`;
+
+                return `
+                    <div onclick="selectSku('${sku.id}')" class="sku-card cursor-pointer rounded-xl p-3 ${cardBorder} flex flex-col justify-between gap-1.5 whitespace-nowrap overflow-hidden">
+                        <!-- Line 1: Category + SKU + Active Status -->
+                        <div class="flex items-center justify-between gap-1.5 text-[11px]">
+                            <div class="flex items-center gap-1.5 truncate">
+                                <span class="font-mono font-bold text-slate-700 bg-slate-100 px-1.5 py-0.2 rounded">${sku.id}</span>
+                                <span class="text-slate-400">·</span>
+                                <span class="text-slate-500 font-medium">${sku.category}</span>
+                            </div>
+                            ${isSelected
+                                ? `<span class="text-[10px] font-bold uppercase px-1.5 py-0.2 rounded bg-slate-900 text-white shrink-0">Đang chọn</span>`
+                                : (sku.campaignStatus === 'ACTIVE'
+                                    ? `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 shrink-0">Đang chạy</span>`
+                                    : `<span class="text-[10px] font-medium text-slate-400 shrink-0">Chờ duyệt</span>`)
+                            }
+                        </div>
+
+                        <!-- Line 2: Product Name (Truncated cleanly on 1 line) -->
+                        <div class="font-bold text-xs text-slate-900 truncate" title="${sku.name}">
+                            ${sku.shortName}
+                        </div>
+
+                        <!-- Line 3: Stock vs Target Clear & Cost vs List Price -->
+                        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100 tabular-nums">
+                            <span>Tồn: <strong>${sku.soh}</strong> → <strong class="text-rose-600">Xả: ${sku.targetClear} ${sku.unit}</strong></span>
+                            <span>${costText}</span>
+                        </div>
+
+                        <!-- Compact Recommendation Tag -->
+                        <div class="mt-0.5">
+                            <span class="inline-block w-full truncate text-center text-[11px] font-semibold px-2 py-0.5 rounded border ${badgeStyles[sku.tagTone]}">
+                                ${sku.tagLabel}
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectSku(skuId) {
+            activeSkuId = skuId;
+            const sku = getActiveSku();
+            // Auto select the recommended tactic for that SKU
+            const rec = sku.tactics.find(t => t.isRecommended) || sku.tactics[0];
+            selectedTacticId = rec.id;
+            simCustomPrice = rec.sellPrice;
+            simTargetQty = sku.targetClear;
+
+            renderSkuSelectorBar();
+            renderTacticsList();
+            renderRadarColumn();
+            syncSimulatorControlsWithState();
+            updateSimulatorCalculations();
+        }
+
+        // Render Left Column: 4 Promotion Tactics with Integrated Mini Bar (Eliminating the redundant chart!)
+        function renderTacticsList() {
+            const sku = getActiveSku();
+            document.getElementById('selectedSkuHeaderBadge').textContent = sku.id;
+            document.getElementById('selectedSkuReasonText').innerHTML = sku.reasonText;
+
+            const container = document.getElementById('tacticsContainer');
+
+            container.innerHTML = sku.tactics.map(tactic => {
+                const isSelected = tactic.id === selectedTacticId;
+                const unitProfit = tactic.sellPrice - sku.costPrice - tactic.promoCostPerUnit;
+                const totalProfit = unitProfit * simTargetQty;
+                const totalRevenue = tactic.sellPrice * simTargetQty;
+                const marginPct = totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(1).replace('.', ',') : '0,0';
+
+                // Bar ratio: capital vs profit
+                const profitSharePct = Math.max(8, Math.min(35, Math.round((unitProfit / tactic.sellPrice) * 100 * 1.6)));
+
+                const rowBorder = isSelected
+                    ? 'border-2 border-slate-900 bg-slate-50/90 shadow-2xs'
+                    : 'border border-slate-200/90 bg-white hover:border-slate-300';
+
+                const profitDisplay = currentRole === 'OWNER'
+                    ? `+${formatTr(unitProfit)}/${sku.unit}`
+                    : `Biên chuẩn`;
+
+                const totalProfitDisplay = currentRole === 'OWNER'
+                    ? `Tổng lãi: <strong class="text-emerald-700">+${formatTr(totalProfit, 1)}</strong> (${marginPct}%)`
+                    : `Doanh thu: <strong class="text-slate-800">${formatTr(totalRevenue, 1)}</strong>`;
+
+                return `
+                    <div onclick="selectTactic(${tactic.id})" class="tactic-row cursor-pointer rounded-xl p-3.5 ${rowBorder} flex items-center justify-between gap-4 whitespace-nowrap">
+                        
+                        <!-- Left: Radio + Tactic Name + Subnote -->
+                        <div class="flex items-start gap-3 min-w-0 flex-1">
+                            <input type="radio" name="tacticRadio" ${isSelected ? 'checked' : ''} class="mt-1 text-slate-900 focus:ring-0 cursor-pointer">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-xs text-slate-900 truncate">${tactic.title}</span>
+                                    ${tactic.isRecommended ? `<span class="shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-600 text-white flex items-center gap-1"><i class="ph-fill ph-star"></i> Đề xuất tối ưu</span>` : ''}
+                                </div>
+                                <div class="text-[11px] text-slate-500 mt-0.5 truncate" title="${tactic.subNote}">
+                                    ${tactic.subNote}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Middle: Sell Price & Gift/Promo Cost -->
+                        <div class="text-right tabular-nums shrink-0 px-3 border-l border-slate-200/70">
+                            <div class="text-xs font-bold text-slate-900">Giá xả: ${formatTr(tactic.sellPrice)}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">Chi phí KM: <span class="font-semibold text-rose-600">${tactic.promoCostLabel}</span></div>
+                        </div>
+
+                        <!-- Right: Profit Metrics + Integrated Mini Bar (Replaces Redundant Right-Column Bar Chart) -->
+                        <div class="w-44 text-right tabular-nums shrink-0">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="text-[11px] text-slate-400">Lãi 1 ${sku.unit}:</span>
+                                <span class="font-bold text-emerald-700">${profitDisplay}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-600 mt-0.5">${totalProfitDisplay}</div>
+                            <!-- Mini Stacked Bar: Capital vs Net Profit -->
+                            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden flex mt-1.5">
+                                <div class="bg-slate-700 h-full" style="width: ${100 - profitSharePct}%"></div>
+                                <div class="bg-emerald-500 h-full" style="width: ${profitSharePct}%"></div>
+                            </div>
+                        </div>
+
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectTactic(tacticId) {
+            selectedTacticId = tacticId;
+            const tactic = getActiveTactic();
+            simCustomPrice = tactic.sellPrice;
+
+            renderTacticsList();
+            syncSimulatorControlsWithState();
+            updateSimulatorCalculations();
+        }
+
+        function syncSimulatorControlsWithState() {
+            const sku = getActiveSku();
+            const slider = document.getElementById('simPriceSlider');
+            const minPrice = +(sku.costPrice * 0.90).toFixed(2);
+            const maxPrice = sku.listPrice;
+
+            slider.min = minPrice;
+            slider.max = maxPrice;
+            slider.step = 0.05;
+            slider.value = simCustomPrice;
+
+            document.getElementById('sliderMinLabel').textContent = `Mức cắt lỗ: ${formatTr(minPrice)}`;
+            document.getElementById('sliderFloorLabel').textContent = currentRole === 'OWNER' ? `Giá vốn hòa vốn: ${formatTr(sku.costPrice)}` : `Ngưỡng sàn nội bộ`;
+            document.getElementById('sliderMapLabel').textContent = `Giá sàn hãng: ${formatTr(sku.mapFloor)}`;
+            document.getElementById('sliderMaxLabel').textContent = `Giá niêm yết: ${formatTr(maxPrice)}`;
+
+            const qtySlider = document.getElementById('simQtySlider');
+            if (qtySlider) {
+                qtySlider.min = 1;
+                qtySlider.max = sku.soh;
+                qtySlider.value = simTargetQty;
+            }
+
+            document.getElementById('simMaxStockLabel').textContent = `${simTargetQty} / ${sku.soh} ${sku.unit} tồn`;
+            document.getElementById('simQtyValue').textContent = `${simTargetQty} ${sku.unit}`;
+        }
+
+        function handlePriceSliderChange(val) {
+            simCustomPrice = parseFloat(val);
+            updateSimulatorCalculations();
+        }
+
+        function handleQtySliderChange(val) {
+            simTargetQty = parseInt(val, 10);
+            syncSimulatorControlsWithState();
+            renderTacticsList();
+            updateSimulatorCalculations();
+        }
+
+        function adjustSimQty(delta) {
+            const sku = getActiveSku();
+            const next = simTargetQty + delta;
+            if (next >= 1 && next <= sku.soh) {
+                simTargetQty = next;
+                syncSimulatorControlsWithState();
+                renderTacticsList();
+                updateSimulatorCalculations();
+            }
+        }
+
+        function resetSimulatorToTacticDefault() {
+            const tactic = getActiveTactic();
+            const sku = getActiveSku();
+            simCustomPrice = tactic.sellPrice;
+            simTargetQty = sku.targetClear;
+            syncSimulatorControlsWithState();
+            renderTacticsList();
+            updateSimulatorCalculations();
+            showToast(`Đã đặt lại thông số chuẩn của Phương án ${tactic.id}.`);
+        }
+
+        // Direct Bridge Button: Apply Suggested Psychological Price from Right Radar to Left Simulator
+        function applySuggestedRadarPriceToSim() {
+            const sku = getActiveSku();
+            simCustomPrice = sku.suggestedPrice;
+            syncSimulatorControlsWithState();
+            updateSimulatorCalculations();
+            showToast(`Đã áp dụng mức giá gợi ý đối thủ (${formatFullVnd(sku.suggestedPrice)}) vào Bảng mô phỏng!`);
+        }
+
+        // Quick Preset to test Capital Protection Alert
+        function triggerCutLossSimulation() {
+            const sku = getActiveSku();
+            selectedTacticId = 1;
+            simCustomPrice = +(sku.costPrice * 0.95).toFixed(2); // 5% below cost price
+            renderTacticsList();
+            syncSimulatorControlsWithState();
+            updateSimulatorCalculations();
+            showToast("Đang mô phỏng kịch bản giảm sâu (-5% dưới giá vốn) để kiểm tra cảnh báo bảo vệ vốn.");
+        }
+
+        // Core Financial Simulation Engine (100% Clean Vietnamese Output)
+        function updateSimulatorCalculations() {
+            const sku = getActiveSku();
+            const tactic = getActiveTactic();
+
+            const rawDiffPct = ((sku.listPrice - simCustomPrice) / sku.listPrice) * 100;
+            const discountFromListPct = Math.abs(rawDiffPct).toFixed(1).replace('.', ',');
+            document.getElementById('simActiveTacticBadge').textContent = `Đang tính theo Phương án ${tactic.id}`;
+            document.getElementById('simPriceDisplay').textContent = `${formatTr(simCustomPrice)}/${sku.unit}`;
+            document.getElementById('simDiscountPctBadge').textContent = rawDiffPct >= 0
+                ? `Giảm ${discountFromListPct}% so với niêm yết`
+                : `Tăng ${discountFromListPct}% so với niêm yết`;
+
+            const remaining = Math.max(0, sku.soh - simTargetQty);
+            document.getElementById('simMaxStockLabel').textContent = `${simTargetQty} / ${sku.soh} ${sku.unit} tồn`;
+            document.getElementById('simQtyValue').textContent = `${simTargetQty} ${sku.unit}`;
+            document.getElementById('simRemainingStock').textContent = `${remaining} ${sku.unit}`;
+            document.getElementById('footerAutoStopQty').textContent = `${simTargetQty} ${sku.unit}`;
+
+            // Financial Calculations
+            const expectedRevenue = simCustomPrice * simTargetQty;
+            const recoveredCapital = sku.costPrice * simTargetQty;
+            const totalPromoCost = tactic.promoCostPerUnit * simTargetQty;
+            const netGrossProfit = expectedRevenue - recoveredCapital - totalPromoCost;
+            const roiOnCapital = recoveredCapital > 0 ? ((netGrossProfit / recoveredCapital) * 100).toFixed(1).replace('.', ',') : '0,0';
+            const grossMargin = expectedRevenue > 0 ? ((netGrossProfit / expectedRevenue) * 100).toFixed(1).replace('.', ',') : '0,0';
+
+            // Update 4 Output Boxes with clean Vietnamese subtitles
+            document.getElementById('simBoxRevenue').textContent = formatTr(expectedRevenue);
+            document.getElementById('simBoxRevenueSub').textContent = `Khách trả (${simTargetQty} ${sku.unit} × ${formatTr(simCustomPrice)})`;
+
+            if (currentRole === 'OWNER') {
+                document.getElementById('simBoxCapital').textContent = formatTr(recoveredCapital);
+                document.getElementById('simBoxCapitalSub').textContent = `${simTargetQty} ${sku.unit} × ${formatTr(sku.costPrice)} giá vốn`;
+            } else {
+                document.getElementById('simBoxCapital').textContent = "Đã ẩn giá vốn";
+                document.getElementById('simBoxCapitalSub').textContent = "Chỉ Chủ cửa hàng xem";
+            }
+
+            const unitPromoVnd = Math.round(tactic.promoCostPerUnit * 1000000).toLocaleString('vi-VN') + ' đ';
+            document.getElementById('simBoxPromoCost').textContent = formatTr(totalPromoCost);
+            document.getElementById('simBoxPromoSub').textContent = tactic.promoCostPerUnit > 0
+                ? `${unitPromoVnd} × ${simTargetQty} ${sku.unit}`
+                : `Không tốn chi phí quà tặng`;
+
+            const profitContainer = document.getElementById('simBoxProfitContainer');
+            const profitLabel = document.getElementById('simBoxProfitLabel');
+            const profitValEl = document.getElementById('simBoxNetProfit');
+            const profitSubEl = document.getElementById('simBoxRoiMargin');
+
+            // Check Manufacturer Floor Price Alert
+            const mapBanner = document.getElementById('mapPolicyAlertBanner');
+            if (simCustomPrice < sku.mapFloor && selectedTacticId === 1) {
+                mapBanner.classList.remove('hidden');
+                mapBanner.classList.add('flex');
+                document.getElementById('mapFloorValueText').textContent = formatTr(sku.mapFloor);
+            } else {
+                mapBanner.classList.add('hidden');
+                mapBanner.classList.remove('flex');
+            }
+
+            // Check Below-Cost Capital Protection Alert
+            const capBanner = document.getElementById('capitalProtectionBanner');
+            const approveBtn = document.getElementById('approveCampaignBtn');
+            const approveBtnText = document.getElementById('approveCampaignBtnText');
+
+            if (netGrossProfit < 0) {
+                // Loss state
+                profitContainer.className = "bg-rose-50 p-3 rounded-lg border-2 border-rose-500 whitespace-nowrap tabular-nums";
+                profitLabel.className = "text-[10px] font-bold uppercase tracking-wider text-rose-800";
+                profitLabel.textContent = "DỰ KIẾN LỖ VỐN GỐC";
+                profitValEl.className = "text-base font-bold text-rose-600 mt-1";
+                profitValEl.textContent = currentRole === 'OWNER' ? `${formatTr(netGrossProfit)}` : "Chạm dưới giá sàn!";
+                profitSubEl.className = "text-[11px] font-semibold text-rose-700 mt-0.5";
+                profitSubEl.textContent = currentRole === 'OWNER' ? `Tỷ suất vốn: ${roiOnCapital}% (Âm vốn)` : "Cần Chủ cửa hàng duyệt";
+
+                capBanner.classList.remove('hidden');
+                capBanner.classList.add('flex');
+
+                if (currentRole === 'SALES') {
+                    document.getElementById('capitalLossDesc').innerHTML = `
+                        <strong>Chặn phê duyệt:</strong> Tài khoản <strong>Nhân viên bán hàng</strong> không được phép duyệt mức giá bán thấp hơn giá vốn. Vui lòng chuyển sang quyền <strong>Chủ cửa hàng</strong> để phê duyệt!
+                    `;
+                    approveBtn.className = "px-4 py-2 rounded-xl bg-slate-300 text-slate-500 text-xs font-bold flex items-center gap-1.5 cursor-not-allowed";
+                    approveBtnText.textContent = "Đã khóa (Cần Chủ cửa hàng duyệt)";
+                } else {
+                    document.getElementById('capitalLossDesc').innerHTML = `
+                        Kịch bản này đang bán thấp hơn giá vốn nhập kho và dự kiến làm lỗ <strong>${formatTr(Math.abs(netGrossProfit))}</strong>. Bắt buộc <strong>Chủ cửa hàng</strong> xác nhận phê duyệt cắt lỗ!
+                    `;
+                    approveBtn.className = "px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer";
+                    approveBtnText.textContent = "Chủ cửa hàng duyệt xả cắt lỗ";
+                }
+            } else {
+                // Positive profit state
+                profitContainer.className = "bg-emerald-50/80 p-3 rounded-lg border border-emerald-200 whitespace-nowrap tabular-nums";
+                profitLabel.className = "text-[10px] font-bold uppercase tracking-wider text-emerald-800";
+                profitLabel.textContent = "LỢI NHUẬN GỘP THỰC THU";
+                profitValEl.className = "text-base font-bold text-emerald-700 mt-1";
+                profitValEl.textContent = currentRole === 'OWNER' ? `+${formatTr(netGrossProfit)}` : "Đảm bảo có lãi";
+                profitSubEl.className = "text-[11px] font-semibold text-emerald-700 mt-0.5";
+                profitSubEl.textContent = currentRole === 'OWNER' ? `Biên lãi: ${grossMargin}% · Lãi vốn: +${roiOnCapital}%` : "Đạt chuẩn an toàn vốn";
+
+                capBanner.classList.add('hidden');
+                capBanner.classList.remove('flex');
+
+                approveBtn.className = "px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer";
+                approveBtnText.textContent = "Phê duyệt & Áp dụng lên quầy bán hàng";
+            }
+        }
+
+        // Render Right Column: Market Price Benchmark Radar & Psychological Pricing
+        function renderRadarColumn() {
+            const sku = getActiveSku();
+            const compContainer = document.getElementById('competitorListContainer');
+
+            compContainer.innerHTML = sku.competitors.map(comp => {
+                const diffVal = comp.price - sku.suggestedPrice;
+                const diffFormatted = diffVal >= 1
+                    ? `Cao hơn mình +${formatTr(diffVal)}`
+                    : `Cao hơn mình +${Math.round(diffVal * 1000).toLocaleString('vi-VN')} đ`;
+
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200/80 bg-white flex items-center justify-between gap-3 whitespace-nowrap">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full ${comp.dot} shrink-0"></span>
+                                <span class="font-bold text-xs text-slate-900">${comp.name}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-0.5 pl-4 truncate">${comp.note}</div>
+                        </div>
+                        <div class="text-right tabular-nums shrink-0">
+                            <div class="text-sm font-bold text-slate-900">${formatFullVnd(comp.price)}</div>
+                            <div class="text-[11px] font-medium text-emerald-700 mt-0.5">${diffFormatted}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Price Ruler Labels
+            const headroom = sku.suggestedPrice - sku.costPrice;
+            document.getElementById('priceMarginHeadroomText').textContent = currentRole === 'OWNER'
+                ? `Dư địa lãi trên giá vốn: +${formatTr(headroom)}/${sku.unit}`
+                : `Đảm bảo cao hơn ngưỡng sàn an toàn`;
+
+            document.getElementById('rulerFloorText').textContent = currentRole === 'OWNER'
+                ? `Sàn hòa vốn: ${formatTr(sku.costPrice)}`
+                : `Sàn bảo vệ vốn`;
+            document.getElementById('rulerSuggestedText').textContent = `Giá gợi ý: ${formatTr(sku.suggestedPrice)}`;
+            document.getElementById('rulerOnlineText').textContent = `Đại lý Online: ${formatTr(sku.competitors[2].price)}`;
+            document.getElementById('rulerDmxText').textContent = `ĐMX: ${formatTr(sku.competitors[0].price)}`;
+
+            // Psychological Suggested Box
+            document.getElementById('boxPaiBadge').textContent = `🔥 Rẻ hơn thị trường ${sku.paiPercent.replace('+', '')}`;
+            document.getElementById('suggestedPriceHero').textContent = formatFullVnd(sku.suggestedPrice);
+
+            const unitProfitAtSuggested = sku.suggestedPrice - sku.costPrice;
+            const marginAtSuggested = ((unitProfitAtSuggested / sku.suggestedPrice) * 100).toFixed(1).replace('.', ',');
+
+            document.getElementById('suggestedUnitProfitText').textContent = currentRole === 'OWNER'
+                ? `Lãi ròng: +${formatTr(unitProfitAtSuggested)}/${sku.unit} (${marginAtSuggested}%)`
+                : `Đạt chuẩn biên lợi nhuận mục tiêu`;
+
+            const dmxDiff = formatTr(sku.competitors[0].price - sku.suggestedPrice);
+            const onlineDiffVnd = Math.round((sku.competitors[2].price - sku.suggestedPrice) * 1000000).toLocaleString('vi-VN') + ' đ';
+
+            document.getElementById('suggestedComparisonSummary').innerHTML = `
+                <span>So với ĐMX: <strong class="text-emerald-700">Rẻ hơn ${dmxDiff}</strong></span>
+                <span class="text-slate-300">|</span>
+                <span>So với Đại lý Online: <strong class="text-emerald-700">Rẻ hơn ${onlineDiffVnd}</strong></span>
+            `;
+
+            document.getElementById('syncRadarPriceBtnText').textContent = `Áp dụng mức giá ${formatTr(sku.suggestedPrice)} này vào bảng mô phỏng`;
+            document.getElementById('aiStrategicNote').innerHTML = sku.aiNote;
+        }
+
+        // Refresh Market Prices Animation
+        function refreshMarketPrices() {
+            const icon = document.getElementById('refreshRadarIcon');
+            icon.classList.add('animate-spin');
+            setTimeout(() => {
+                icon.classList.remove('animate-spin');
+                document.getElementById('radarTimestampBadge').innerHTML = `<i class="ph-bold ph-check-circle text-emerald-600"></i> Vừa cập nhật xong`;
+                showToast("Đã quét lại giá thị trường mới nhất từ Điện Máy Xanh, MediaMart & Đại lý Online!");
+            }, 600);
+        }
+
+        // Approve & Push Campaign to POS
+        function approveAndPushToPOS() {
+            const sku = getActiveSku();
+            const tactic = getActiveTactic();
+            const expectedRevenue = simCustomPrice * simTargetQty;
+            const recoveredCapital = sku.costPrice * simTargetQty;
+            const totalPromoCost = tactic.promoCostPerUnit * simTargetQty;
+            const netGrossProfit = expectedRevenue - recoveredCapital - totalPromoCost;
+
+            if (netGrossProfit < 0 && currentRole === 'SALES') {
+                showToast("Từ chối thao tác: Nhân viên bán hàng không có quyền phê duyệt mức giá bán dưới giá vốn!", true);
+                return;
+            }
+
+            sku.campaignStatus = 'ACTIVE';
+            renderKpiRoleVisibility();
+            renderSkuSelectorBar();
+
+            showToast(`Đã phê duyệt chiến dịch xả ${simTargetQty} ${sku.unit} (${sku.id}) với giá ${formatFullVnd(simCustomPrice)} & cập nhật lên quầy bán hàng!`);
+        }
+
+        function handlePriceSliderChange(val) {
+            simCustomPrice = parseFloat(val);
+            updateSimulatorCalculations();
+        }
+
+        function adjustSimQty(delta) {
+            const sku = getActiveSku();
+            const next = simTargetQty + delta;
+            if (next >= 1 && next <= sku.soh) {
+                simTargetQty = next;
+                document.getElementById('simQtyValue').textContent = simTargetQty;
+                renderTacticsList();
+                updateSimulatorCalculations();
+            }
+        }
+
+        function resetSimulatorToTacticDefault() {
+            const tactic = getActiveTactic();
+            const sku = getActiveSku();
+            simCustomPrice = tactic.sellPrice;
+            simTargetQty = sku.targetClear;
+            syncSimulatorControlsWithState();
+            renderTacticsList();
+            updateSimulatorCalculations();
+            showToast(`Đã đặt lại thông số chuẩn của Phương án ${tactic.id}.`);
+        }
+
+        // Direct Bridge Button: Apply Suggested Psychological Price from Right Radar to Left Simulator
+        function applySuggestedRadarPriceToSim() {
+            const sku = getActiveSku();
+            simCustomPrice = sku.suggestedPrice;
+            syncSimulatorControlsWithState();
+            updateSimulatorCalculations();
+            showToast(`Đã áp dụng mức giá gợi ý tâm lý (${formatFullVnd(sku.suggestedPrice)}) vào Bảng mô phỏng!`);
+        }
+
+        // Quick Preset to test SRS Capital Protection Alert (FR-CLR-03 & ERR_CLR_001)
+        function triggerCutLossSimulation() {
+            const sku = getActiveSku();
+            selectedTacticId = 1;
+            simCustomPrice = +(sku.costPrice * 0.95).toFixed(2); // 5% below cost price
+            renderTacticsList();
+            syncSimulatorControlsWithState();
+            updateSimulatorCalculations();
+            showToast("Đang mô phỏng kịch bản bán cắt lỗ (-5% dưới giá vốn) để kiểm thử cảnh báo FR-CLR-03 & ERR_CLR_001.");
+        }
+
+        // Core Financial Simulation Engine (FR-CLR-03)
+        function updateSimulatorCalculations() {
+            const sku = getActiveSku();
+            const tactic = getActiveTactic();
+
+            const discountFromListPct = (((sku.listPrice - simCustomPrice) / sku.listPrice) * 100).toFixed(1).replace('.', ',');
+            document.getElementById('simActiveTacticBadge').textContent = `Đang mô phỏng theo Phương án ${tactic.id}`;
+            document.getElementById('simPriceDisplay').textContent = `${formatTr(simCustomPrice)}/${sku.unit}`;
+            document.getElementById('simDiscountPctBadge').textContent = `-${discountFromListPct}% so với NY`;
+
+            const remaining = Math.max(0, sku.soh - simTargetQty);
+            document.getElementById('simRemainingStock').textContent = `${remaining} ${sku.unit}`;
+            document.getElementById('footerAutoStopQty').textContent = `${simTargetQty} ${sku.unit}`;
+
+            // SRS Formulas (Section 4.3 FR-CLR-03)
+            const expectedRevenue = simCustomPrice * simTargetQty;
+            const recoveredCapital = sku.costPrice * simTargetQty;
+            const totalPromoCost = tactic.promoCostPerUnit * simTargetQty;
+            const netGrossProfit = expectedRevenue - recoveredCapital - totalPromoCost;
+            const roiOnCapital = recoveredCapital > 0 ? ((netGrossProfit / recoveredCapital) * 100).toFixed(1).replace('.', ',') : '0,0';
+            const grossMargin = expectedRevenue > 0 ? ((netGrossProfit / expectedRevenue) * 100).toFixed(1).replace('.', ',') : '0,0';
+
+            // Update 4 Output Boxes
+            document.getElementById('simBoxRevenue').textContent = formatTr(expectedRevenue);
+            document.getElementById('simBoxRevenueSub').textContent = `${simTargetQty} ${sku.unit} × ${formatTr(simCustomPrice)}`;
+
+            if (currentRole === 'OWNER') {
+                document.getElementById('simBoxCapital').textContent = formatTr(recoveredCapital);
+                document.getElementById('simBoxCapitalSub').textContent = `${simTargetQty} × ${formatTr(sku.costPrice)} vốn`;
+            } else {
+                document.getElementById('simBoxCapital').textContent = "Bảo mật vốn";
+                document.getElementById('simBoxCapitalSub').textContent = "Chỉ Chủ cửa hàng";
+            }
+
+            document.getElementById('simBoxPromoCost').textContent = formatTr(totalPromoCost);
+            document.getElementById('simBoxPromoSub').textContent = tactic.promoCostLabel;
+
+            const profitContainer = document.getElementById('simBoxProfitContainer');
+            const profitLabel = document.getElementById('simBoxProfitLabel');
+            const profitValEl = document.getElementById('simBoxNetProfit');
+            const profitSubEl = document.getElementById('simBoxRoiMargin');
+
+            // Check MAP Policy Violation (ERR_CLR_002)
+            const mapBanner = document.getElementById('mapPolicyAlertBanner');
+            if (simCustomPrice < sku.mapFloor && selectedTacticId === 1) {
+                mapBanner.classList.remove('hidden');
+                mapBanner.classList.add('flex');
+                document.getElementById('mapFloorValueText').textContent = formatTr(sku.mapFloor);
+            } else {
+                mapBanner.classList.add('hidden');
+                mapBanner.classList.remove('flex');
+            }
+
+            // Check Below-Cost Capital Protection Alert (FR-CLR-03 & ERR_CLR_001)
+            const capBanner = document.getElementById('capitalProtectionBanner');
+            const approveBtn = document.getElementById('approveCampaignBtn');
+            const approveBtnText = document.getElementById('approveCampaignBtnText');
+
+            if (netGrossProfit < 0) {
+                // Loss state
+                profitContainer.className = "bg-rose-50 p-3 rounded-lg border-2 border-rose-500 whitespace-nowrap tabular-nums";
+                profitLabel.className = "text-[10px] font-bold uppercase tracking-wider text-rose-800";
+                profitLabel.textContent = "DỰ KIẾN LỖ VỐN (CẢNH BÁO)";
+                profitValEl.className = "text-base font-bold text-rose-600 mt-1";
+                profitValEl.textContent = currentRole === 'OWNER' ? `${formatTr(netGrossProfit)}` : "Bán dưới giá sàn!";
+                profitSubEl.className = "text-[11px] font-semibold text-rose-700 mt-0.5";
+                profitSubEl.textContent = currentRole === 'OWNER' ? `ROI: ${roiOnCapital}% (Âm vốn)` : "Cần Chủ cửa hàng duyệt";
+
+                capBanner.classList.remove('hidden');
+                capBanner.classList.add('flex');
+
+                if (currentRole === 'SALES') {
+                    // ERR_CLR_001: Block Sales from approving below-cost campaign
+                    document.getElementById('capitalLossDesc').innerHTML = `
+                        <strong>Mã lỗi ERR_CLR_001:</strong> Nhân viên bán hàng (<code>ROLE_SALES</code>) không có quyền phê duyệt mức giá bán dưới giá vốn. Vui lòng chuyển sang tài khoản <strong>Chủ cửa hàng</strong>!
+                    `;
+                    approveBtn.className = "px-4 py-2 rounded-xl bg-slate-300 text-slate-500 text-xs font-bold flex items-center gap-1.5 cursor-not-allowed";
+                    approveBtnText.textContent = "Đã khóa (Chỉ Chủ tiệm duyệt cắt lỗ)";
+                } else {
+                    document.getElementById('capitalLossDesc').innerHTML = `
+                        Kịch bản này dự kiến làm lỗ <strong>${formatTr(Math.abs(netGrossProfit))}</strong>. Bắt buộc tài khoản <strong>Chủ cửa hàng (ROLE_OWNER)</strong> xác nhận phê duyệt cắt lỗ!
+                    `;
+                    approveBtn.className = "px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer";
+                    approveBtnText.textContent = "Chủ cửa hàng phê duyệt cắt lỗ";
+                }
+            } else {
+                // Positive profit state
+                profitContainer.className = "bg-emerald-50/80 p-3 rounded-lg border border-emerald-200 whitespace-nowrap tabular-nums";
+                profitLabel.className = "text-[10px] font-bold uppercase tracking-wider text-emerald-800";
+                profitLabel.textContent = "LÃI GỘP THUẦN & ROI";
+                profitValEl.className = "text-base font-bold text-emerald-700 mt-1";
+                profitValEl.textContent = currentRole === 'OWNER' ? `+${formatTr(netGrossProfit)}` : "Đảm bảo lãi dương";
+                profitSubEl.className = "text-[11px] font-semibold text-emerald-700 mt-0.5";
+                profitSubEl.textContent = currentRole === 'OWNER' ? `Biên: ${grossMargin}% · ROI: +${roiOnCapital}%` : "Đạt chuẩn an toàn vốn";
+
+                capBanner.classList.add('hidden');
+                capBanner.classList.remove('flex');
+
+                approveBtn.className = "px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer";
+                approveBtnText.textContent = "Phê duyệt & Đẩy giá lên POS";
+            }
+        }
+
+        // Render Right Column: Market Price Benchmark Radar & Psychological Pricing (FR-CLR-05 & FR-CLR-06)
+        function renderRadarColumn() {
+            const sku = getActiveSku();
+            const compContainer = document.getElementById('competitorListContainer');
+
+            compContainer.innerHTML = sku.competitors.map(comp => {
+                const diffVal = comp.price - sku.suggestedPrice;
+                const diffFormatted = diffVal >= 1
+                    ? `Cao hơn mình +${formatTr(diffVal)}`
+                    : `Cao hơn mình +${Math.round(diffVal * 1000)}k`;
+
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200/80 bg-white flex items-center justify-between gap-3 whitespace-nowrap">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full ${comp.dot} shrink-0"></span>
+                                <span class="font-bold text-xs text-slate-900">${comp.name}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-0.5 pl-4 truncate">${comp.note}</div>
+                        </div>
+                        <div class="text-right tabular-nums shrink-0">
+                            <div class="text-sm font-bold text-slate-900">${formatFullVnd(comp.price)}</div>
+                            <div class="text-[11px] font-medium text-emerald-700 mt-0.5">${diffFormatted}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Price Ruler Labels
+            const headroom = sku.suggestedPrice - sku.costPrice;
+            document.getElementById('priceMarginHeadroomText').textContent = currentRole === 'OWNER'
+                ? `Dư địa lãi trên giá vốn: +${formatTr(headroom)}/${sku.unit}`
+                : `Đảm bảo trên ngưỡng sàn an toàn`;
+
+            document.getElementById('rulerFloorText').textContent = currentRole === 'OWNER'
+                ? `Sàn vốn: ${formatTr(sku.costPrice)}`
+                : `Sàn bảo vệ vốn`;
+            document.getElementById('rulerSuggestedText').textContent = `Gợi ý: ${formatTr(sku.suggestedPrice)}`;
+            document.getElementById('rulerOnlineText').textContent = `Online: ${formatTr(sku.competitors[2].price)}`;
+            document.getElementById('rulerDmxText').textContent = `ĐMX: ${formatTr(sku.competitors[0].price)}`;
+
+            // Psychological Suggested Box
+            document.getElementById('boxPaiBadge').textContent = `🔥 PAI: Rẻ hơn ${sku.paiPercent.replace('+', '')}`;
+            document.getElementById('suggestedPriceHero').textContent = formatFullVnd(sku.suggestedPrice);
+
+            const unitProfitAtSuggested = sku.suggestedPrice - sku.costPrice;
+            const marginAtSuggested = ((unitProfitAtSuggested / sku.suggestedPrice) * 100).toFixed(1).replace('.', ',');
+
+            document.getElementById('suggestedUnitProfitText').textContent = currentRole === 'OWNER'
+                ? `Lãi ròng: +${formatTr(unitProfitAtSuggested)}/${sku.unit} (${marginAtSuggested}%)`
+                : `Đạt chuẩn biên lợi nhuận mục tiêu`;
+
+            const dmxDiff = formatTr(sku.competitors[0].price - sku.suggestedPrice);
+            const onlineDiffK = Math.round((sku.competitors[2].price - sku.suggestedPrice) * 1000) + 'k';
+
+            document.getElementById('suggestedComparisonSummary').innerHTML = `
+                <span>So với ĐMX: <strong class="text-emerald-700">Rẻ hơn ${dmxDiff}</strong></span>
+                <span class="text-slate-300">|</span>
+                <span>So với Sàn Online: <strong class="text-emerald-700">Rẻ hơn ${onlineDiffK}</strong></span>
+            `;
+
+            document.getElementById('syncRadarPriceBtnText').textContent = `Áp mức giá ${formatTr(sku.suggestedPrice)} này vào Mô phỏng bên trái`;
+            document.getElementById('aiStrategicNote').innerHTML = sku.aiNote;
+        }
+
+        // Refresh Market Prices Animation
+        function refreshMarketPrices() {
+            const icon = document.getElementById('refreshRadarIcon');
+            icon.classList.add('animate-spin');
+            setTimeout(() => {
+                icon.classList.remove('animate-spin');
+                document.getElementById('radarTimestampBadge').innerHTML = `<i class="ph-bold ph-check-circle text-emerald-600"></i> Vừa cập nhật xong`;
+                showToast("Đã quét lại giá realtime từ Điện Máy Xanh, MediaMart & Sàn Online!");
+            }, 600);
+        }
+
+        // Approve & Push Campaign to POS (FR-CLR-04)
+        function approveAndPushToPOS() {
+            const sku = getActiveSku();
+            const tactic = getActiveTactic();
+            const expectedRevenue = simCustomPrice * simTargetQty;
+            const recoveredCapital = sku.costPrice * simTargetQty;
+            const totalPromoCost = tactic.promoCostPerUnit * simTargetQty;
+            const netGrossProfit = expectedRevenue - recoveredCapital - totalPromoCost;
+
+            // Enforce ERR_CLR_001
+            if (netGrossProfit < 0 && currentRole === 'SALES') {
+                showToast("LỖI ERR_CLR_001: Nhân viên bán hàng không có quyền phê duyệt bán dưới giá vốn!", true);
+                return;
+            }
+
+            sku.campaignStatus = 'ACTIVE';
+            renderKpiRoleVisibility();
+            renderSkuSelectorBar();
+
+            showToast(`Đã phê duyệt chiến dịch xả ${simTargetQty} ${sku.unit} (${sku.id}) ở mức giá ${formatFullVnd(simCustomPrice)} & đồng bộ xuống máy POS!`);
+        }
+
+        function saveDraftCampaign() {
+            const sku = getActiveSku();
+            showToast(`Đã lưu bản nháp kịch bản xả kho cho mã ${sku.id}.`);
+        }
+
+        // Sale Tag Print Preview Modal (FR-CLR-06)
+        function openSaleTagModal() {
+            const sku = getActiveSku();
+            const tactic = getActiveTactic();
+
+            document.getElementById('tagSkuCode').textContent = sku.id;
+            document.getElementById('tagProductName').textContent = sku.name;
+            document.getElementById('tagOldPrice').textContent = formatFullVnd(sku.listPrice);
+            document.getElementById('tagNewPrice').textContent = formatFullVnd(simCustomPrice);
+            document.getElementById('tagPromoNote').textContent = tactic.title.replace(/^Phương án \d:\s*/, '');
+
+            const modal = document.getElementById('saleTagModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSaleTagModal() {
+            const modal = document.getElementById('saleTagModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmPrintTag() {
+            const sku = getActiveSku();
+            closeSaleTagModal();
+            showToast(`Đang gửi lệnh in Tem Giá Xả Đỏ (${sku.id} - ${formatFullVnd(simCustomPrice)}) ra máy in nhiệt...`);
+        }
+
+        // Active Campaigns Modal
+        function openCampaignListModal() {
+            const body = document.getElementById('campaignModalBody');
+            body.innerHTML = clearanceSkus.map(s => {
+                const isRunning = s.campaignStatus === 'ACTIVE';
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-bold text-slate-900">${s.shortName} (${s.id})</div>
+                            <div class="text-slate-500 mt-0.5">Mục tiêu xả: <strong>${s.targetClear} ${s.unit}</strong> · Giá gợi ý: <strong>${formatFullVnd(s.suggestedPrice)}</strong></div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-md font-bold text-[11px] whitespace-nowrap ${isRunning ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                            ${isRunning ? 'ĐANG CHẠY POS' : 'CHỜ DUYỆT'}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+
+            const modal = document.getElementById('campaignModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeCampaignListModal() {
+            const modal = document.getElementById('campaignModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Toast Helper
+        function showToast(message, isError = false) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const borderColor = isError ? 'border-rose-500 bg-rose-950' : 'border-slate-700 bg-slate-900';
+            const iconHtml = isError
+                ? `<i class="ph-fill ph-warning-octagon text-rose-400 text-base shrink-0"></i>`
+                : `<i class="ph-fill ph-check-circle text-emerald-400 text-base shrink-0"></i>`;
+
+            toast.className = `${borderColor} text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg border flex items-center gap-2 pointer-events-auto transition-all duration-300`;
+            toast.innerHTML = `${iconHtml}<span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Initialize on load
+        window.onload = function () {
+            renderKpiRoleVisibility();
+            renderSkuSelectorBar();
+            renderTacticsList();
+            renderRadarColumn();
+            syncSimulatorControlsWithState();
+            updateSimulatorCalculations();
+        };
+    </script>
+</body>
+</html>

@@ -7,6 +7,7 @@ from typing import Any, Dict, List
 import pandas as pd
 
 from src.services.base_service import BaseService
+from src.utils.i18n import DEFAULT_LANG, normalize_lang, t
 
 
 class PerformanceService(BaseService):
@@ -230,13 +231,19 @@ class PerformanceService(BaseService):
             result.append(d)
         return result
 
-    def approve_commission(self, employee_code: str, role: str = "ROLE_OWNER") -> Dict[str, Any]:
+    def approve_commission(
+        self,
+        employee_code: str,
+        role: str = "ROLE_OWNER",
+        lang: str = DEFAULT_LANG,
+    ) -> Dict[str, Any]:
         """FR-PRF-04: Phê duyệt chi hoa hồng bán kèm cho nhân sự (chỉ ROLE_OWNER)."""
+        norm_lang = normalize_lang(lang)
         if role != "ROLE_OWNER":
             return {
                 "success": False,
                 "error_code": "ERR_UNAUTHORIZED",
-                "error": "Chỉ Chủ cửa hàng (ROLE_OWNER) mới có quyền phê duyệt chi hoa hồng.",
+                "error": t("m6.service.err_unauthorized", norm_lang),
             }
         conn = self._get_connection()
         try:
@@ -250,12 +257,20 @@ class PerformanceService(BaseService):
                 (employee_code,),
             )
             if cur.rowcount == 0:
-                return {"success": False, "error_code": "ERR_NOT_FOUND", "error": f"Không tìm thấy sổ hoa hồng cho {employee_code}."}
+                return {
+                    "success": False,
+                    "error_code": "ERR_NOT_FOUND",
+                    "error": t("m6.service.err_not_found", norm_lang, employee_code=employee_code),
+                }
             conn.commit()
         finally:
             conn.close()
 
-        return {"success": True, "employee_code": employee_code, "message": f"Đã duyệt chi hoa hồng cho nhân sự {employee_code}!"}
+        return {
+            "success": True,
+            "employee_code": employee_code,
+            "message": t("m6.service.approved_ok", norm_lang, employee_code=employee_code),
+        }
 
     def export_financial_summary_csv(self) -> bytes:
         """FR-PRF-05: Xuất báo cáo tổng hợp Hiệu quả kinh doanh & Attach-Rate định dạng CSV UTF-8 BOM."""

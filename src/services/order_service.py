@@ -282,10 +282,12 @@ class OrderService:
 
         return df
 
-    def cancel_order(self, order_code: str, reason: str = "Khách hủy đơn") -> Dict[str, Any]:
+    def cancel_order(self, order_code: str, reason: str = "Khách hủy đơn", lang: str = "vi") -> Dict[str, Any]:
         """
         FR-ORD-03: Hủy đơn hàng và tự động giải phóng tồn giữ chỗ (RES).
         """
+        from src.utils.i18n import t
+
         conn = self._get_connection()
         cur = conn.cursor()
 
@@ -293,11 +295,11 @@ class OrderService:
         row = cur.fetchone()
         if not row:
             conn.close()
-            return {"success": False, "error": f"Không tìm thấy đơn hàng {order_code}"}
+            return {"success": False, "error": t("m1.service.order_not_found", lang, order_code=order_code)}
 
         if row["status"] in ("Đang giao hàng", "Hoàn thành"):
             conn.close()
-            return {"success": False, "error": "Đơn hàng đang giao hoặc đã hoàn thành, không thể hủy trực tiếp."}
+            return {"success": False, "error": t("m1.service.order_cannot_cancel", lang)}
 
         # Cập nhật trạng thái thành Đã hủy
         new_note = f"ĐÃ HỦY: {reason}"
@@ -314,5 +316,5 @@ class OrderService:
             "success": True,
             "order_code": order_code,
             "order_status": "Đã hủy",
-            "message": "Đã hủy đơn hàng và giải phóng lượng hàng giữ chỗ thành công."
+            "message": t("m1.service.order_cancelled_ok", lang),
         }

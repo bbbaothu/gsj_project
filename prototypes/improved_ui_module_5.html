@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Sense — Module 5: Chăm sóc khách hàng & Đặt lịch bảo dưỡng</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .kpi-card { transition: all 0.16s ease; }
+    .kpi-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.06);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- CONTAINER DESKTOP RỘNG RÃI, KHÔNG RỚT DÒNG / KHÔNG CẮT CHỮ -->
+  <div class="max-w-[1480px] w-full mx-auto px-6 pt-5 pb-8 flex-1 flex flex-col">
+
+    <!-- 1. HEADER 1 DÒNG GỌN GÀNG -->
+    <header class="flex items-center justify-between gap-4 mb-5 whitespace-nowrap">
+      <!-- Cụm trái: Tiêu đề + Badge đỏ + Chip chống spam -->
+      <div class="flex items-center gap-3">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse"></span>
+        <h1 class="text-xl font-bold tracking-tight text-slate-900">Chăm sóc khách hàng &amp; Đặt lịch bảo dưỡng</h1>
+        <span id="headerPendingBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-600 text-white tracking-wide tabular-nums">
+          11 KHÁCH CẦN GỌI HÔM NAY
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+          <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+          </svg>
+          Chống gọi trùng 30 ngày
+        </span>
+      </div>
+
+      <!-- Cụm phải: Chuyển đổi vai trò + Quét dữ liệu mới + Cài đặt chu kỳ -->
+      <div class="flex items-center gap-2.5">
+        <div class="inline-flex items-center bg-slate-200/75 p-0.5 rounded-lg border border-slate-300/60 text-xs">
+          <button id="roleOwnerBtn" onclick="setGlobalRole('OWNER')" class="px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer">
+            Chủ cửa hàng
+          </button>
+          <button id="roleStaffBtn" onclick="setGlobalRole('STAFF')" class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            Nhân viên CSKH
+          </button>
+        </div>
+
+        <button onclick="scanNewTriggers()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 shadow-sm transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          Quét dữ liệu mới
+        </button>
+
+        <button onclick="openCycleModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 shadow-sm transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          Cài đặt chu kỳ
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. 4 THẺ KPI QUY TẮC 3 DÒNG (BẤM ĐỂ LỌC NHANH) -->
+    <section class="grid grid-cols-4 gap-4 mb-5">
+      <!-- Thẻ 1: Cần liên hệ hôm nay -->
+      <div id="kpi-pending" onclick="toggleKpiFilter('pending')" class="kpi-card cursor-pointer bg-white rounded-xl p-4 border border-slate-200/90 shadow-sm flex flex-col justify-between min-w-0 select-none">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+            <span class="w-2 h-2 rounded-full bg-rose-600 shrink-0"></span>
+            <span class="truncate">CẦN LIÊN HỆ HÔM NAY</span>
+          </span>
+          <span class="shrink-0 px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/70">
+            Ưu tiên gọi
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2 my-0.5 whitespace-nowrap">
+          <span class="text-[22px] font-bold tracking-tight text-slate-900 tabular-nums">18 khách hàng</span>
+          <span class="text-xs text-slate-400">trong danh sách</span>
+        </div>
+        <div class="text-xs text-slate-500 pt-2 mt-1.5 border-t border-slate-100 truncate tabular-nums">
+          Đã gọi: <strong id="kpiCalledCount" class="text-emerald-600 font-semibold">7</strong> · Còn lại: <strong id="kpiRemainingCount" class="text-rose-600 font-semibold">11 khách chưa gọi</strong>
+        </div>
+      </div>
+
+      <!-- Thẻ 2: Bảo dưỡng & Thay lõi định kỳ -->
+      <div id="kpi-maintenance" onclick="toggleKpiFilter('maintenance')" class="kpi-card cursor-pointer bg-white rounded-xl p-4 border border-slate-200/90 shadow-sm flex flex-col justify-between min-w-0 select-none">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+            <span class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+            <span class="truncate">BẢO DƯỠNG &amp; THAY LÕI ĐỊNH KỲ</span>
+          </span>
+          <span class="shrink-0 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/70">
+            8 ĐH · 4 Máy lọc
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2 my-0.5 whitespace-nowrap">
+          <span class="text-[22px] font-bold tracking-tight text-blue-600 tabular-nums">12 hộ gia đình</span>
+        </div>
+        <div class="text-xs text-slate-500 pt-2 mt-1.5 border-t border-slate-100 truncate">
+          Đến chu kỳ 6 tháng · Tỷ lệ chốt lịch 65%
+        </div>
+      </div>
+
+      <!-- Thẻ 3: Bán chéo PK & Gia hạn BH -->
+      <div id="kpi-crosssell" onclick="toggleKpiFilter('crosssell')" class="kpi-card cursor-pointer bg-white rounded-xl p-4 border border-slate-200/90 shadow-sm flex flex-col justify-between min-w-0 select-none">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+            <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+            <span class="truncate">BÁN CHÉO PK &amp; GIA HẠN BH</span>
+          </span>
+          <span class="shrink-0 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/70">
+            3 Phụ kiện · 3 BH
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2 my-0.5 whitespace-nowrap">
+          <span class="text-[22px] font-bold tracking-tight text-amber-600 tabular-nums">6 cơ hội bán</span>
+        </div>
+        <div class="text-xs text-slate-500 pt-2 mt-1.5 border-t border-slate-100 truncate">
+          Tivi chưa giá treo &amp; Máy sắp hết bảo hành
+        </div>
+      </div>
+
+      <!-- Thẻ 4: Doanh thu CSKH & Hẹn thợ -->
+      <div id="kpi-done" onclick="toggleKpiFilter('done')" class="kpi-card cursor-pointer bg-white rounded-xl p-4 border border-slate-200/90 shadow-sm flex flex-col justify-between min-w-0 select-none">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+            <span class="w-2 h-2 rounded-full bg-emerald-600 shrink-0"></span>
+            <span class="truncate">DOANH THU CSKH &amp; HẸN THỢ</span>
+          </span>
+          <span class="shrink-0 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70 tabular-nums">
+            +18,4% tháng
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2 my-0.5 whitespace-nowrap">
+          <span id="kpiRevenueMain" class="text-[22px] font-bold tracking-tight text-slate-900 tabular-nums">24,6 triệu đ</span>
+        </div>
+        <div class="text-xs text-slate-500 pt-2 mt-1.5 border-t border-slate-100 truncate tabular-nums">
+          Hôm nay đã chốt <strong id="kpiBookedCount" class="text-emerald-600 font-semibold">7 lịch thợ</strong> (<strong id="kpiTodayRev" class="text-emerald-600 font-semibold">+3,85 tr</strong>)
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. BỐ CỤC LÀM VIỆC 2 CỘT CÂN ĐỐI (7 : 5) NGAY DƯỚI 4 THẺ KPI -->
+    <div class="grid grid-cols-12 gap-5 flex-1 items-stretch">
+
+      <!-- CỘT TRÁI (7 PHẦN): DANH SÁCH KHÁCH HÀNG ƯU TIÊN -->
+      <section class="col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-sm flex flex-col justify-between overflow-hidden">
+        <div>
+          <!-- Thanh lọc 1 dòng duy nhất (flex-nowrap, không cắt chữ) -->
+          <div class="px-4 py-3 border-b border-slate-200/80 flex items-center justify-between gap-2 bg-slate-50/60 whitespace-nowrap">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <button id="pill-all" onclick="setCategoryFilter('all')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition cursor-pointer">
+                Tất cả (18)
+              </button>
+              <button id="pill-ac" onclick="setCategoryFilter('ac')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition cursor-pointer">
+                Bảo dưỡng ĐH (8)
+              </button>
+              <button id="pill-ro" onclick="setCategoryFilter('ro')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition cursor-pointer">
+                Thay lõi RO (4)
+              </button>
+              <button id="pill-accessory" onclick="setCategoryFilter('accessory')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition cursor-pointer">
+                Bán chéo PK (3)
+              </button>
+              <button id="pill-warranty" onclick="setCategoryFilter('warranty')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition cursor-pointer">
+                Hết BH &amp; Nâng cấp (3)
+              </button>
+            </div>
+
+            <!-- Ô tìm kiếm gọn bên phải thanh lọc -->
+            <div class="relative shrink-0">
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+              </svg>
+              <input id="searchInput" oninput="renderCustomerTable()" type="text" placeholder="Tìm tên, SĐT, mã máy..." class="pl-8 pr-2.5 py-1.5 w-44 rounded-lg text-xs bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10" />
+            </div>
+          </div>
+
+          <!-- Bảng 4 cột sắc nét (Bỏ cột # thừa để không bao giờ rớt chữ) -->
+          <div class="overflow-x-auto">
+            <table class="w-full table-fixed border-collapse text-left">
+              <thead>
+                <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+                  <th class="w-[31%] pl-4 pr-2.5 py-3">KHÁCH HÀNG &amp; HẠNG THẺ</th>
+                  <th class="w-[27%] px-2.5 py-3">THIẾT BỊ ĐÃ MUA</th>
+                  <th class="w-[26%] px-2.5 py-3">LÝ DO CHĂM SÓC</th>
+                  <th class="w-[16%] pl-2.5 pr-4 py-3 text-right">TÁC VỤ NHANH</th>
+                </tr>
+              </thead>
+              <tbody id="customerTableBody" class="divide-y divide-slate-100 text-xs">
+                <!-- Render bằng JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Footer Bảng khách hàng -->
+        <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500 whitespace-nowrap">
+          <span id="tableFooterInfo">Hiển thị nhóm ưu tiên gọi hôm nay (tổng hàng đợi <strong>18 khách</strong>)</span>
+          <span class="text-slate-400">Bấm vào dòng khách hàng để mở kịch bản gọi bên phải →</span>
+        </div>
+      </section>
+
+      <!-- CỘT PHẢI (5 PHẦN): KHUNG TÁC CHIẾN CUỘC GỌI & CHỐT LỊCH THỢ -->
+      <aside class="col-span-5 bg-white rounded-xl border border-slate-200/90 shadow-sm flex flex-col justify-between overflow-hidden">
+        <div class="p-4 space-y-3.5 overflow-y-auto">
+          <!-- Header Hồ sơ khách đang chọn (Đồng bộ 100% với dòng bên trái) -->
+          <div class="pb-3 border-b border-slate-100">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">HỒ SƠ TÁC CHIẾN CUỘC GỌI</span>
+              <span id="panelValidBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                ✓ Hợp lệ (Chưa gọi trong 30 ngày)
+              </span>
+            </div>
+
+            <div class="flex items-baseline justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <h2 id="panelCustomerName" class="text-base font-bold text-slate-900 truncate">Hoàng Hải Phúc</h2>
+                <span id="panelVipBadge" class="shrink-0 px-2 py-0.5 rounded text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80 tabular-nums">
+                  VIP · 28,5 tr
+                </span>
+              </div>
+              <a id="panelPhoneLink" href="tel:0926416738" class="text-sm font-bold text-blue-600 hover:underline tabular-nums shrink-0">
+                0926.416.738
+              </a>
+            </div>
+
+            <div id="panelAddressDevice" class="text-xs text-slate-500 mt-1 truncate">
+              108/12 Cầu Giấy, Hà Nội · ĐH Daikin Inverter 1HP (SN-1061)
+            </div>
+          </div>
+
+          <!-- Kịch bản gợi ý gọi điện (Nền vàng kem dịu mắt, cá nhân hóa tự động) -->
+          <div class="p-3.5 rounded-xl bg-amber-50/75 border border-amber-200/80 space-y-2">
+            <div class="flex items-center justify-between gap-2 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                <span>💬</span>
+                <span>Kịch bản gợi ý gọi điện</span>
+                <span id="scriptVariantTag" class="px-1.5 py-0.2 rounded bg-amber-200/60 text-amber-900 text-[10px] font-semibold">Mẫu 1/3</span>
+              </span>
+              <div class="flex items-center gap-2 text-[11px]">
+                <button onclick="copyCallScript()" class="font-semibold text-slate-700 hover:text-slate-900 bg-white/80 hover:bg-white px-2 py-0.5 rounded border border-amber-300/70 transition cursor-pointer">
+                  📋 Sao chép
+                </button>
+                <button onclick="cycleCallScript()" class="font-semibold text-amber-800 hover:underline cursor-pointer">
+                  Đổi mẫu khác ↻
+                </button>
+              </div>
+            </div>
+            <p id="panelCallScript" class="text-xs text-slate-800 leading-relaxed italic">
+              <!-- Render bằng JS -->
+            </p>
+          </div>
+
+          <!-- Ghi nhận kết quả cuộc gọi (4 thẻ chọn gọn) -->
+          <div class="space-y-2">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">GHI NHẬN KẾT QUẢ CUỘC GỌI</div>
+
+            <!-- Option 1: Đồng ý chốt lịch thợ / đơn phụ kiện -->
+            <div id="outcomeCard-booked" onclick="selectOutcome('booked')" class="rounded-xl border-2 border-blue-600 bg-blue-50/25 p-3 cursor-pointer transition">
+              <div class="flex items-center justify-between gap-2">
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-900 cursor-pointer">
+                  <input type="radio" name="callOutcome" checked class="text-blue-600 focus:ring-0 pointer-events-none" />
+                  <span id="bookedOutcomeTitle">Khách đồng ý chốt lịch thợ tận nhà</span>
+                </label>
+                <span id="bookedFeePill" class="text-xs font-bold text-blue-600 tabular-nums">150.000 đ</span>
+              </div>
+
+              <!-- Form chi tiết lịch hẹn (Mở khi chọn Option 1) -->
+              <div id="bookedFormArea" class="mt-3 pt-3 border-t border-blue-200/60 space-y-2.5" onclick="event.stopPropagation()">
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Ngày hẹn kỹ thuật</label>
+                    <input id="appointmentDate" type="date" value="2026-11-17" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-800 focus:outline-none focus:border-blue-500" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Khung giờ phục vụ</label>
+                    <select id="appointmentSlot" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-800 focus:outline-none focus:border-blue-500">
+                      <option value="09:00 (Sáng)">09:00 – 10:30 (Sáng)</option>
+                      <option value="14:00 (Chiều)">14:00 – 15:30 (Chiều)</option>
+                      <option value="15:30 (Chiều)" selected>15:30 – 17:00 (Chiều)</option>
+                      <option value="18:30 (Tối)">18:30 – 20:00 (Ngoài giờ)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-12 gap-2.5 items-end">
+                  <div class="col-span-7">
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Phân công kỹ thuật viên</label>
+                    <select id="technicianSelect" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-800 focus:outline-none focus:border-blue-500">
+                      <option value="Nguyễn Tuấn Long">Nguyễn Tuấn Long (Kỹ thuật trưởng)</option>
+                      <option value="Trần Văn Hùng">Trần Văn Hùng (Tổ Điện lạnh)</option>
+                      <option value="Lê Minh Đức">Lê Minh Đức (Tổ Lọc nước &amp; Tivi)</option>
+                    </select>
+                  </div>
+                  <div class="col-span-5">
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Gói dịch vụ / Vật tư</label>
+                    <input id="servicePackageInput" type="text" value="Bảo dưỡng xịt rửa ĐH" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100/80 border border-slate-200 text-slate-700" readonly />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Option 2: Khách bận, hẹn gọi lại sau -->
+            <div id="outcomeCard-callback" onclick="selectOutcome('callback')" class="rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3 py-2.5 cursor-pointer transition flex items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                <input type="radio" name="callOutcome" class="text-blue-600 focus:ring-0 pointer-events-none" />
+                <span>Khách bận, hẹn gọi lại sau</span>
+              </label>
+              <select id="callbackDelaySelect" onclick="event.stopPropagation(); selectOutcome('callback')" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 focus:outline-none">
+                <option value="Sau 2 giờ">Sau 2 giờ</option>
+                <option value="Ngày mai (09:00)">Ngày mai (09:00)</option>
+                <option value="2 ngày tới" selected>2 ngày tới</option>
+              </select>
+            </div>
+
+            <!-- Option 3: Không nghe máy -->
+            <div id="outcomeCard-noanswer" onclick="selectOutcome('noanswer')" class="rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3 py-2.5 cursor-pointer transition flex items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                <input type="radio" name="callOutcome" class="text-blue-600 focus:ring-0 pointer-events-none" />
+                <span>Không nghe máy</span>
+              </label>
+              <span class="text-[11px] text-slate-400">Tự động nhắc lại sau 4 giờ</span>
+            </div>
+
+            <!-- Option 4: Khách từ chối -->
+            <div id="outcomeCard-declined" onclick="selectOutcome('declined')" class="rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3 py-2.5 cursor-pointer transition flex items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                <input type="radio" name="callOutcome" class="text-blue-600 focus:ring-0 pointer-events-none" />
+                <span>Khách từ chối</span>
+              </label>
+              <span class="text-[11px] text-slate-400">Dời chu kỳ chăm sóc sang 6 tháng sau</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cụm nút cuối cùng tinh giản: 1 nút chính nổi bật + 1 nút phụ thanh lịch -->
+        <div class="p-4 bg-slate-50 border-t border-slate-200/90 grid grid-cols-12 gap-2.5 whitespace-nowrap">
+          <button id="secondaryActionBtn" onclick="triggerSecondaryAction()" class="col-span-5 py-2.5 px-3 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition cursor-pointer flex items-center justify-center gap-1.5">
+            <span>💬</span>
+            <span id="secondaryActionText">Gửi tin Zalo xác nhận</span>
+          </button>
+          <button id="primarySaveBtn" onclick="saveCallOutcome()" class="col-span-7 py-2.5 px-4 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition cursor-pointer flex items-center justify-center gap-1.5">
+            <span>✓</span>
+            <span id="primarySaveText">Lưu nhật ký &amp; Chốt lịch thợ</span>
+          </button>
+        </div>
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- MODAL CÀI ĐẶT CHU KỲ CHĂM SÓC -->
+  <div id="cycleModal" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Cài đặt Chu kỳ Chăm sóc &amp; Chống Spam</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Tự động quét danh sách khách hàng lúc 06:00 sáng hàng ngày</p>
+        </div>
+        <button onclick="closeCycleModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div class="flex items-center justify-between py-1">
+          <span class="font-medium text-slate-700">Chu kỳ nhắc bảo dưỡng Điều hòa:</span>
+          <span class="px-2.5 py-1 rounded bg-blue-50 text-blue-700 font-semibold">6 tháng sau lắp đặt</span>
+        </div>
+        <div class="flex items-center justify-between py-1">
+          <span class="font-medium text-slate-700">Chu kỳ nhắc thay lõi Máy lọc nước RO:</span>
+          <span class="px-2.5 py-1 rounded bg-blue-50 text-blue-700 font-semibold">6 tháng (Lõi 1, 2, 3)</span>
+        </div>
+        <div class="flex items-center justify-between py-1">
+          <span class="font-medium text-slate-700">Cảnh báo gia hạn Bảo hành hãng:</span>
+          <span class="px-2.5 py-1 rounded bg-amber-50 text-amber-800 font-semibold">Trước khi hết hạn 30 ngày</span>
+        </div>
+        <div class="flex items-center justify-between py-1">
+          <span class="font-medium text-slate-700">Chặn gọi trùng chống làm phiền (Spam):</span>
+          <span class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 font-semibold">Tối thiểu 30 ngày / khách</span>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button onclick="closeCycleModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Đóng</button>
+        <button onclick="closeCycleModal(); showToast('Đã lưu cấu hình chu kỳ chăm sóc tự động')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer">Lưu cài đặt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST THÔNG BÁO -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700"></div>
+
+  <script>
+    let currentRole = 'OWNER';
+    let currentFilter = 'all';
+    let selectedCustomerId = 'CUS-01';
+    let currentOutcome = 'booked';
+    let scriptIndex = 0;
+
+    // Bộ đếm KPI tổng quan
+    let calledCount = 7;
+    let remainingCount = 11;
+    let bookedCount = 7;
+    let todayRevenue = 3.85; // triệu đ
+    let monthRevenue = 24.6; // triệu đ
+
+    const customers = [
+      {
+        id: 'CUS-01',
+        name: 'Hoàng Hải Phúc',
+        phone: '0926.416.738',
+        address: '108/12 Cầu Giấy, Hà Nội',
+        tierBadge: 'VIP · 28,5 tr',
+        tierStyle: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        device: 'ĐH Daikin Inverter 1HP FTKB25',
+        serial: 'SN-1061',
+        buyDate: '23/07/2026 (7 tháng trước)',
+        category: 'ac',
+        reasonLabel: 'Đến hạn bảo dưỡng 6T',
+        reasonStyle: 'bg-blue-50 text-blue-700 border-blue-200/80',
+        status: 'pending',
+        statusText: '● Chưa gọi hôm nay',
+        servicePackage: 'Bảo dưỡng xịt rửa ĐH',
+        feeDisplay: '150.000 đ',
+        feeValueTr: 0.15,
+        secondaryType: 'zalo',
+        scripts: [
+          '“Dạ em chào anh Hoàng Hải Phúc, em là nhân viên kỹ thuật bên Điện máy Anh Tâm 108 Cầu Giấy ạ. Đợt tháng 7 vừa rồi nhà mình có lắp bộ Điều hòa Daikin Inverter FTKB25 bên em. Sắp tới đợt giao mùa, bên em đang có chương trình tri ân khách quen hỗ trợ xịt rửa dàn lạnh, kiểm tra gas miễn phí công kiểm tra (trọn gói chỉ 150k). Em xin phép xếp thợ qua làm cho nhà mình vào chiều mai lúc 15:30 nhé ạ?”',
+          '“Em chào anh Phúc ạ, em gọi từ bộ phận bảo hành Điện máy Anh Tâm. Bộ điều hòa Daikin nhà mình ở 108/12 Cầu Giấy đã chạy được 7 tháng rồi ạ, vệ sinh lưới lọc và dàn lạnh định kỳ sẽ giúp máy lạnh sâu và tiết kiệm điện hơn 20%. Chiều mai bên em có tổ kỹ thuật đi tuyến Cầu Giấy, em đăng ký một suất qua bảo dưỡng cho nhà mình anh nhé?”',
+          '“Dạ anh Phúc ơi, em bên Điện máy Anh Tâm đây ạ. Em nhắc lịch bảo dưỡng định kỳ 6 tháng cho máy Daikin FTKB25 nhà mình để giữ trọn quyền lợi bảo hành chính hãng. Mai 15:30 anh có nhà để kỹ thuật viên Nguyễn Tuấn Long qua kiểm tra giúp mình không ạ?”'
+        ]
+      },
+      {
+        id: 'CUS-02',
+        name: 'Hoàng Hữu Khoa',
+        phone: '0949.769.225',
+        address: 'Ngõ 165 Cầu Giấy, Hà Nội',
+        tierBadge: 'VIP · 24,2 tr',
+        tierStyle: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        device: 'ĐH Daikin Inverter 1HP FTKB25',
+        serial: 'SN-1059',
+        buyDate: '22/07/2026 (7 tháng trước)',
+        category: 'ac',
+        reasonLabel: 'Đến hạn bảo dưỡng 6T',
+        reasonStyle: 'bg-blue-50 text-blue-700 border-blue-200/80',
+        status: 'pending',
+        statusText: '● Chưa gọi hôm nay',
+        servicePackage: 'Bảo dưỡng xịt rửa ĐH',
+        feeDisplay: '150.000 đ',
+        feeValueTr: 0.15,
+        secondaryType: 'zalo',
+        scripts: [
+          '“Dạ em chào anh Hoàng Hữu Khoa, em gọi từ Điện máy Anh Tâm ạ. Bộ điều hòa Daikin FTKB25 nhà mình ở Ngõ 165 Cầu Giấy lắp từ tháng 7 đến nay đã tròn chu kỳ bảo dưỡng 6 tháng. Chiều mai kỹ thuật bên em qua xịt rửa dàn lạnh và đo gas cho mình vào lúc 15:30 anh nhé?”',
+          '“Em chào anh Khoa, bên Điện máy Anh Tâm đang có lịch bảo dưỡng tri ân khách VIP khu vực Cầu Giấy. Máy lạnh nhà mình dùng 7 tháng rồi nên vệ sinh sớm trước đợt cao điểm nóng ạ. Em xếp lịch thợ qua cho anh vào sáng mai nhé?”'
+        ]
+      },
+      {
+        id: 'CUS-03',
+        name: 'Vũ Minh Hương',
+        phone: '0919.282.713',
+        address: 'Số 14 Xuân Thủy, Cầu Giấy',
+        tierBadge: 'VIP · 31,0 tr',
+        tierStyle: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        device: 'Smart Tivi OLED LG 55C3',
+        serial: 'SN-9942 (Chưa giá treo)',
+        buyDate: '15/08/2026 (3 tháng trước)',
+        category: 'accessory',
+        reasonLabel: 'Bán chéo Giá treo TV',
+        reasonStyle: 'bg-amber-50 text-amber-800 border-amber-200/80',
+        status: 'pending',
+        statusText: '● Chưa gọi hôm nay',
+        servicePackage: 'Giá treo xoay + Công lắp',
+        feeDisplay: '450.000 đ',
+        feeValueTr: 0.45,
+        secondaryType: 'order',
+        scripts: [
+          '“Dạ em chào chị Vũ Minh Hương, em bên Điện máy Anh Tâm ạ. Hôm tháng 8 chị có lấy chiếc Smart Tivi OLED LG 55C3 bên em để bàn. Đợt này bên em mới về mẫu giá treo xoay đa năng chịu lực chuyên dụng cho dòng OLED siêu mỏng, lắp lên tường vừa gọn phòng khách vừa an toàn cho trẻ nhỏ. Bên em miễn phí công thợ khoan lắp tận nhà cho khách VIP, em gửi mẫu qua Zalo chị xem thử nhé?”',
+          '“Em chào chị Hương ở 14 Xuân Thủy ạ! Bên em đang có ưu đãi giảm 25% bộ giá treo tường chuẩn hãng cho Tivi LG 55 inch kèm dây HDMI 8K, trọn gói cả lắp đặt tại nhà chỉ 450k. Chiều mai kỹ thuật bên em qua lắp giúp gia đình mình luôn chị nhé?”'
+        ]
+      },
+      {
+        id: 'CUS-04',
+        name: 'Nguyễn Thanh An',
+        phone: '0946.153.529',
+        address: 'Yên Hòa, Cầu Giấy, Hà Nội',
+        tierBadge: 'Thân thiết · 14,8 tr',
+        tierStyle: 'bg-amber-50 text-amber-800 border-amber-200/80',
+        device: 'Máy lọc nước Karofi KAQ-U95',
+        serial: 'SN-1065',
+        buyDate: '10/05/2026 (6 tháng trước)',
+        category: 'ro',
+        reasonLabel: 'Thay lõi 1,2,3 định kỳ',
+        reasonStyle: 'bg-cyan-50 text-cyan-800 border-cyan-200/80',
+        status: 'pending',
+        statusText: '● Chưa gọi hôm nay',
+        servicePackage: 'Bộ 3 lõi lọc thô Karofi',
+        feeDisplay: '290.000 đ',
+        feeValueTr: 0.29,
+        secondaryType: 'order',
+        scripts: [
+          '“Dạ em chào anh Nguyễn Thanh An, em gọi từ Điện máy Anh Tâm ạ. Máy lọc nước Karofi nhà mình ở Yên Hòa lắp từ tháng 5 đến nay đã đúng 6 tháng — thời điểm cần thay bộ 3 lõi lọc thô 1, 2, 3 để bảo vệ màng lọc RO và giữ nước tinh khiết ạ. Chiều nay kỹ thuật bên em mang lõi chính hãng qua thay miễn phí công lắp cho anh nhé?”',
+          '“Em chào anh An, hệ thống bên Điện máy Anh Tâm báo máy lọc nước Karofi nhà mình đã đến hạn thay lõi định kỳ 6 tháng. Bên em miễn phí đo chỉ số nước TDS tại nhà và giảm 10% bộ 3 lõi chính hãng, mai 15:30 thợ qua thay giúp anh nhé ạ?”'
+        ]
+      },
+      {
+        id: 'CUS-05',
+        name: 'Phan Thanh Nam',
+        phone: '0989.028.325',
+        address: 'Số 62 Chùa Hà, Cầu Giấy',
+        tierBadge: 'Thân thiết · 19,5 tr',
+        tierStyle: 'bg-amber-50 text-amber-800 border-amber-200/80',
+        device: 'Smart Tivi Sony 55X80K',
+        serial: 'SN-7721',
+        buyDate: '28/11/2024 (Còn 18 ngày BH)',
+        category: 'warranty',
+        reasonLabel: 'Sắp hết hạn BH (18 ngày)',
+        reasonStyle: 'bg-purple-50 text-purple-700 border-purple-200/80',
+        status: 'pending',
+        statusText: '● Chưa gọi hôm nay',
+        servicePackage: 'Gói Gia hạn BH mở rộng 24T',
+        feeDisplay: '690.000 đ',
+        feeValueTr: 0.69,
+        secondaryType: 'zalo',
+        scripts: [
+          '“Dạ em chào anh Phan Thanh Nam, em gọi từ Điện máy Anh Tâm ạ. Em kiểm tra trên hệ thống thấy chiếc Smart Tivi Sony 55X80K nhà mình mua cuối năm 2024 chỉ còn 18 ngày nữa là hết hạn bảo hành chính hãng. Trước khi hết hạn, bên em hỗ trợ kiểm tra tổng quát miễn phí và tặng ưu đãi gói Gia hạn bảo hành mở rộng thêm 2 năm toàn diện màn hình & bo mạch. Em gửi thông tin chi tiết qua Zalo anh tham khảo nhé?”',
+          '“Em chào anh Nam ở 62 Chùa Hà ạ, Tivi Sony 55X80K nhà mình sắp hết bảo hành hãng trong 18 ngày tới. Nếu anh đăng ký gói bảo hành mở rộng ngay trước ngày hết hạn thì chi phí chỉ 690k cho 24 tháng tiếp theo, yên tâm tuyệt đối nếu màn hình có sự cố ạ!”'
+        ]
+      },
+      {
+        id: 'CUS-06',
+        name: 'Đỗ Thị Lan Anh',
+        phone: '0904.512.889',
+        address: 'Dịch Vọng Hậu, Cầu Giấy',
+        tierBadge: 'VIP · 35,4 tr',
+        tierStyle: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        device: 'Máy lọc nước Kangaroo KG10A3',
+        serial: 'SN-2041',
+        buyDate: '12/05/2026 (6 tháng trước)',
+        category: 'ro',
+        reasonLabel: 'Thay lõi 1,2,3 định kỳ',
+        reasonStyle: 'bg-cyan-50 text-cyan-800 border-cyan-200/80',
+        status: 'booked',
+        statusText: '✓ Đã chốt lịch (14:00 Mai)',
+        servicePackage: 'Bộ 3 lõi lọc thô Kangaroo',
+        feeDisplay: '280.000 đ',
+        feeValueTr: 0.28,
+        secondaryType: 'zalo',
+        scripts: [
+          '“Dạ em chào chị Đỗ Thị Lan Anh, em xác nhận lại lịch kỹ thuật viên Lê Minh Đức sẽ qua Dịch Vọng Hậu thay bộ 3 lõi lọc nước Kangaroo cho nhà mình vào lúc 14:00 ngày mai ạ.”'
+        ]
+      }
+    ];
+
+    function setGlobalRole(role) {
+      currentRole = role;
+      const ownerBtn = document.getElementById('roleOwnerBtn');
+      const staffBtn = document.getElementById('roleStaffBtn');
+      if (role === 'OWNER') {
+        ownerBtn.className = 'px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        staffBtn.className = 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        document.getElementById('kpiRevenueMain').textContent = monthRevenue.toFixed(1).replace('.', ',') + ' triệu đ';
+      } else {
+        staffBtn.className = 'px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        ownerBtn.className = 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        document.getElementById('kpiRevenueMain').textContent = '****** đ';
+        showToast('Đã chuyển sang vai trò Nhân viên CSKH: Tự động ẩn doanh thu tổng tháng');
+      }
+      renderCustomerTable();
+    }
+
+    function toggleKpiFilter(type) {
+      if (type === 'pending') {
+        setCategoryFilter('all');
+      } else if (type === 'maintenance') {
+        setCategoryFilter(currentFilter === 'ac' ? 'all' : 'ac');
+      } else if (type === 'crosssell') {
+        setCategoryFilter(currentFilter === 'accessory' ? 'all' : 'accessory');
+      } else if (type === 'done') {
+        setCategoryFilter(currentFilter === 'booked_only' ? 'all' : 'booked_only');
+      }
+    }
+
+    function setCategoryFilter(cat) {
+      currentFilter = cat;
+      const pills = ['all', 'ac', 'ro', 'accessory', 'warranty'];
+      pills.forEach(p => {
+        const el = document.getElementById('pill-' + p);
+        if (!el) return;
+        if (p === cat) {
+          el.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition cursor-pointer';
+        } else {
+          el.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition cursor-pointer';
+        }
+      });
+      renderCustomerTable();
+    }
+
+    function renderCustomerTable() {
+      const tbody = document.getElementById('customerTableBody');
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      let list = customers.filter(c => {
+        if (currentFilter === 'booked_only') return c.status !== 'pending';
+        if (currentFilter !== 'all' && c.category !== currentFilter) return false;
+        if (query) {
+          return (
+            c.name.toLowerCase().includes(query) ||
+            c.phone.toLowerCase().includes(query) ||
+            c.device.toLowerCase().includes(query) ||
+            c.serial.toLowerCase().includes(query)
+          );
+        }
+        return true;
+      });
+
+      tbody.innerHTML = list.map(c => {
+        const isSelected = c.id === selectedCustomerId;
+        const rowBg = isSelected ? 'bg-blue-50/65 ring-1 ring-inset ring-blue-500/30' : 'hover:bg-slate-50/90';
+
+        let statusHtml = `<span class="text-[11px] font-semibold text-amber-600">${c.statusText}</span>`;
+        if (c.status === 'booked') {
+          statusHtml = `<span class="text-[11px] font-semibold text-emerald-600">${c.statusText}</span>`;
+        } else if (c.status === 'later') {
+          statusHtml = `<span class="text-[11px] font-medium text-slate-500">${c.statusText}</span>`;
+        }
+
+        return `
+          <tr onclick="selectCustomer('${c.id}')" class="cursor-pointer transition whitespace-nowrap ${rowBg}">
+            <!-- Cột 1: Khách hàng & Hạng thẻ -->
+            <td class="pl-4 pr-2.5 py-3.5 align-middle">
+              <div class="flex items-center gap-1.5">
+                <span class="font-bold text-slate-900 text-[13px] truncate">${c.name}</span>
+                <span class="shrink-0 px-1.5 py-0.2 rounded text-[10px] font-bold border tabular-nums ${c.tierStyle}">
+                  ${currentRole === 'STAFF' ? c.tierBadge.split('·')[0].trim() : c.tierBadge}
+                </span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-1 truncate tabular-nums">
+                <span class="font-medium text-slate-700">${c.phone}</span> · ${c.address}
+              </div>
+            </td>
+
+            <!-- Cột 2: Thiết bị đã mua -->
+            <td class="px-2.5 py-3.5 align-middle">
+              <div class="font-semibold text-slate-800 text-xs truncate" title="${c.device}">
+                ${c.device}
+              </div>
+              <div class="text-[11px] text-slate-500 mt-1 truncate">
+                <span class="font-mono text-slate-600">${c.serial}</span> · Mua: ${c.buyDate.split('(')[0].trim()}
+              </div>
+            </td>
+
+            <!-- Cột 3: Lý do chăm sóc -->
+            <td class="px-2.5 py-3.5 align-middle">
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold border ${c.reasonStyle}">
+                  ${c.reasonLabel}
+                </span>
+              </div>
+              <div class="mt-1 truncate">${statusHtml}</div>
+            </td>
+
+            <!-- Cột 4: Tác vụ nhanh -->
+            <td class="pl-2.5 pr-4 py-3.5 align-middle text-right" onclick="event.stopPropagation()">
+              <div class="inline-flex items-center justify-end gap-1.5">
+                <button onclick="quickCall('${c.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition cursor-pointer">
+                  📞 Gọi
+                </button>
+                <button onclick="quickZalo('${c.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-blue-50 text-blue-600 border border-slate-200 hover:border-blue-200 transition cursor-pointer">
+                  Zalo
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function selectCustomer(id) {
+      selectedCustomerId = id;
+      scriptIndex = 0;
+      renderCustomerTable();
+      renderActionPanel();
+    }
+
+    function renderActionPanel() {
+      const c = customers.find(item => item.id === selectedCustomerId);
+      if (!c) return;
+
+      document.getElementById('panelCustomerName').textContent = c.name;
+      document.getElementById('panelVipBadge').textContent = currentRole === 'STAFF' ? c.tierBadge.split('·')[0].trim() : c.tierBadge;
+      document.getElementById('panelVipBadge').className = `shrink-0 px-2 py-0.5 rounded text-[11px] font-bold border tabular-nums ${c.tierStyle}`;
+
+      const phoneEl = document.getElementById('panelPhoneLink');
+      phoneEl.textContent = c.phone;
+      phoneEl.href = 'tel:' + c.phone.replace(/\./g, '');
+
+      document.getElementById('panelAddressDevice').textContent = `${c.address} · ${c.device} (${c.serial})`;
+
+      // Cập nhật kịch bản gọi điện
+      const scripts = c.scripts || [];
+      const currentText = scripts[scriptIndex % scripts.length] || '';
+      document.getElementById('scriptVariantTag').textContent = `Mẫu ${(scriptIndex % scripts.length) + 1}/${scripts.length}`;
+      document.getElementById('panelCallScript').textContent = currentText;
+
+      // Cập nhật form dịch vụ / phụ kiện
+      document.getElementById('servicePackageInput').value = c.servicePackage;
+      document.getElementById('bookedFeePill').textContent = c.feeDisplay;
+      document.getElementById('bookedOutcomeTitle').textContent =
+        c.category === 'accessory'
+          ? 'Khách đồng ý đặt phụ kiện & lắp tại nhà'
+          : c.category === 'warranty'
+            ? 'Khách đồng ý đăng ký gia hạn bảo hành'
+            : 'Khách đồng ý chốt lịch thợ tận nhà';
+
+      // Cập nhật nút phụ (Gửi Zalo hoặc Tạo đơn phụ kiện)
+      const secText = document.getElementById('secondaryActionText');
+      if (c.secondaryType === 'order') {
+        secText.textContent = 'Tạo đơn phụ kiện / lõi lọc';
+      } else {
+        secText.textContent = 'Gửi tin Zalo xác nhận';
+      }
+
+      selectOutcome(currentOutcome);
+    }
+
+    function cycleCallScript() {
+      scriptIndex++;
+      renderActionPanel();
+    }
+
+    function copyCallScript() {
+      const text = document.getElementById('panelCallScript').textContent;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      showToast('Đã sao chép kịch bản gọi điện vào bộ nhớ tạm');
+    }
+
+    function selectOutcome(outcome) {
+      currentOutcome = outcome;
+      const types = ['booked', 'callback', 'noanswer', 'declined'];
+      types.forEach(t => {
+        const card = document.getElementById('outcomeCard-' + t);
+        const radio = card.querySelector('input[type="radio"]');
+        if (t === outcome) {
+          card.className = t === 'booked'
+            ? 'rounded-xl border-2 border-blue-600 bg-blue-50/25 p-3 cursor-pointer transition'
+            : 'rounded-xl border-2 border-slate-800 bg-slate-50 px-3 py-2.5 cursor-pointer transition flex items-center justify-between gap-2';
+          radio.checked = true;
+        } else {
+          card.className = t === 'booked'
+            ? 'rounded-xl border border-slate-200 hover:border-slate-300 bg-white p-3 cursor-pointer transition'
+            : 'rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3 py-2.5 cursor-pointer transition flex items-center justify-between gap-2';
+          radio.checked = false;
+        }
+      });
+
+      const formArea = document.getElementById('bookedFormArea');
+      const primaryText = document.getElementById('primarySaveText');
+      if (outcome === 'booked') {
+        formArea.classList.remove('hidden');
+        primaryText.textContent = 'Lưu nhật ký & Chốt lịch thợ';
+      } else if (outcome === 'callback') {
+        formArea.classList.add('hidden');
+        primaryText.textContent = 'Lưu lịch hẹn gọi lại sau';
+      } else if (outcome === 'noanswer') {
+        formArea.classList.add('hidden');
+        primaryText.textContent = 'Ghi nhận không nghe máy';
+      } else {
+        formArea.classList.add('hidden');
+        primaryText.textContent = 'Lưu & Dời chu kỳ 6 tháng';
+      }
+    }
+
+    function saveCallOutcome() {
+      const c = customers.find(item => item.id === selectedCustomerId);
+      if (!c) return;
+
+      const wasPending = c.status === 'pending';
+
+      if (currentOutcome === 'booked') {
+        const slot = document.getElementById('appointmentSlot').value.split(' ')[0];
+        const tech = document.getElementById('technicianSelect').value;
+        c.status = 'booked';
+        c.statusText = `✓ Đã chốt (${slot} · ${tech.split(' ').pop()})`;
+
+        if (wasPending) {
+          bookedCount++;
+          todayRevenue += c.feeValueTr;
+          monthRevenue += c.feeValueTr;
+        }
+        showToast(`Đã chốt lịch kỹ thuật viên ${tech} cho khách ${c.name} (${c.feeDisplay})`);
+      } else if (currentOutcome === 'callback') {
+        const delay = document.getElementById('callbackDelaySelect').value;
+        c.status = 'later';
+        c.statusText = `🕒 Hẹn gọi lại (${delay})`;
+        showToast(`Đã đặt nhắc gọi lại khách ${c.name} (${delay})`);
+      } else if (currentOutcome === 'noanswer') {
+        c.status = 'later';
+        c.statusText = '↻ Không nghe máy · Nhắc lại sau 4h';
+        showToast(`Đã ghi nhận không nghe máy — Hệ thống sẽ nhắc lại sau 4 giờ`);
+      } else {
+        c.status = 'later';
+        c.statusText = '— Từ chối · Dời 6 tháng sau';
+        showToast(`Đã dời lịch chăm sóc khách ${c.name} sang chu kỳ 6 tháng sau`);
+      }
+
+      if (wasPending) {
+        calledCount++;
+        remainingCount = Math.max(0, remainingCount - 1);
+      }
+
+      // Cập nhật thẻ KPI & Header
+      document.getElementById('headerPendingBadge').textContent = `${remainingCount} KHÁCH CẦN GỌI HÔM NAY`;
+      document.getElementById('kpiCalledCount').textContent = calledCount;
+      document.getElementById('kpiRemainingCount').textContent = `${remainingCount} khách chưa gọi`;
+      document.getElementById('kpiBookedCount').textContent = `${bookedCount} lịch thợ`;
+      document.getElementById('kpiTodayRev').textContent = `+${todayRevenue.toFixed(2).replace('.', ',')} tr`;
+      if (currentRole === 'OWNER') {
+        document.getElementById('kpiRevenueMain').textContent = `${monthRevenue.toFixed(1).replace('.', ',')} triệu đ`;
+      }
+
+      // Tự động chuyển sang khách tiếp theo chưa gọi
+      const nextPending = customers.find(item => item.status === 'pending');
+      if (nextPending) {
+        selectedCustomerId = nextPending.id;
+        scriptIndex = 0;
+      }
+
+      renderCustomerTable();
+      renderActionPanel();
+    }
+
+    function quickCall(id) {
+      selectCustomer(id);
+      const c = customers.find(item => item.id === id);
+      showToast(`Đang kết nối tổng đài gọi tới ${c.name} (${c.phone})...`);
+    }
+
+    function quickZalo(id) {
+      selectCustomer(id);
+      const c = customers.find(item => item.id === id);
+      showToast(`Đã gửi tin nhắn Zalo CSKH theo mẫu tới số ${c.phone}`);
+    }
+
+    function triggerSecondaryAction() {
+      const c = customers.find(item => item.id === selectedCustomerId);
+      if (!c) return;
+      if (c.secondaryType === 'order') {
+        showToast(`Đã khởi tạo phiếu xuất kho "${c.servicePackage}" (${c.feeDisplay}) cho khách ${c.name}`);
+      } else {
+        const slot = document.getElementById('appointmentSlot').value;
+        showToast(`Đã gửi tin nhắn Zalo xác nhận lịch hẹn ${slot} tới ${c.name} (${c.phone})`);
+      }
+    }
+
+    function scanNewTriggers() {
+      showToast('Đã quét xong dữ liệu bán hàng & bảo hành mới nhất (Chống gọi trùng 30 ngày)');
+    }
+
+    function openCycleModal() {
+      document.getElementById('cycleModal').classList.remove('hidden');
+      document.getElementById('cycleModal').classList.add('flex');
+    }
+
+    function closeCycleModal() {
+      document.getElementById('cycleModal').classList.add('hidden');
+      document.getElementById('cycleModal').classList.remove('flex');
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    window.onload = function () {
+      renderCustomerTable();
+      renderActionPanel();
+    };
+  </script>
+</body>
+</html>
